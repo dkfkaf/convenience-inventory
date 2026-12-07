@@ -1,0 +1,6 @@
+# API 서버와 Flask 명령줄 도구
+Flask~=3.1.0
+# MySQL 연결과 SQL 실행
+mysql-connector-python>=9.2,<10
+# 운영체제와 관계없이 서울 업무일을 계산할 시간대 데이터
+tzdata
