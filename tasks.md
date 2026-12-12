@@ -8,7 +8,7 @@
 
 테스트 담당은 [테스트 담당 상세 작업](#테스트-담당-상세-작업)에서 16개 작업의 검수 절차와 통과 조건을 확인할 수 있다.
 
-2026-12-12 Windows 통합 검수와 PR 커밋 `44d671a`의 Database·Tests 검사가 통과했다. 성공 기준별 결과는 아래 T038에 기록했다. 실행 명령은 [검수 가이드](test/quickstart.md)에 있다.
+2026-12-12 Windows 통합 검수와 PR 최종 커밋 `9373315`의 Database·Tests 검사가 통과했고 `main`에 병합했다. 성공 기준별 결과는 아래 T038에 기록했다. [PR #5](https://github.com/dkfkaf/convenience-inventory/pull/5) · [검수 가이드](test/quickstart.md)
 
 ## 역할과 GitHub 협업
 
@@ -113,7 +113,7 @@
   - **SC-04** — 정상·1+1·2+1의 개당 이익 900원·−100원·233.33원, 판매 가능 6개일 때 2+1 저수익 표시, 2개일 때 구성 부족과 검토 유보를 확인했다. 손익분기와 저수익 기준 경계는 자동 테스트로 검증했다.
   - **SC-05** — 원가 1,100원 로트에서 3개를 폐기해 잔량 2개와 −3개 변동이력 한 건을 확인했다. 상품 기본 원가를 1,400원으로 수정한 뒤에도 기간 조회에서 폐기 손실은 3,300원이었다.
   - 시연 서버의 `/app/waste`는 검수용 Chrome에서 HTTP 200으로 열렸고, 데스크톱·모바일 화면과 상품·기간 필터를 확인했다. [Windows 시연 런처](test/start_local_demo.py)는 빈 포트에서 HTTP 200을 확인한 뒤 일반 Chrome으로 폐기 화면을 열었다. 폐기 합계 6개·6,600원을 확인했다.
-  - PR 커밋 `44d671a`에서 MySQL 8.4 스키마 검사와 Python 3.12의 pytest·Chromium 검수가 모두 통과했다. [Database](https://github.com/dkfkaf/convenience-inventory/actions/runs/48919912476) · [Tests](https://github.com/dkfkaf/convenience-inventory/actions/runs/48919912624)
+  - PR 최종 커밋 `9373315`에서 MySQL 8.4 스키마 검사와 Python 3.12의 pytest·Chromium 검수가 모두 통과했다. [Database](https://github.com/dkfkaf/convenience-inventory/actions/runs/48929609903) · [Tests](https://github.com/dkfkaf/convenience-inventory/actions/runs/48929609905)
 
 ## 의존 관계와 병렬 작업
 
@@ -173,7 +173,7 @@ flowchart LR
 ### US4 · 폐기·이력 및 롤백
 
 10. **T024 · 폐기 화면 계약 테스트** — `test/test_web.py`에서 `GET /waste`, `POST /waste`, `GET /movements`를 검증한다. 기간의 시작·종료일 포함, 빈 목록 합계 0, 사유·수량 오류, 같은 요청 재시도와 잔량 초과 충돌을 확인한다.
-11. **T025 · 폐기 트랜잭션 검증** — `test/test_inventory.py`의 `TestWaste`에 S4-1~S4-3을 추가한다. 로트 원가 1,100원과 잔량 5개에서 3개 폐기 후 잔량 2개, 이력 −3개 한 건, 손실 3,300원을 확인한다. 동일 요청 재전송과 별도 3개 폐기 요청은 추가 차감이 없어야 하고, 상품 원가를 1,400원으로 변경해도 과거 손실은 3,300원이어야 한다. 판매와 폐기가 같은 재고를 동시에 변경하는 경우 잔량이 음수가 되지 않고 성공한 요청과 이력이 일치하는지 확인한다. 이력 저장 단계에서 오류를 유도한 경우에는 새 연결로 DB를 읽어 차감과 원인 기록이 함께 롤백됐는지 확인한다. [입력과 기대값 6개](test/fixtures/waste_cases.json)를 준비하고 재고·기록·손실의 예상 상태를 기준 계산과 대조했다. 동시 요청과 롤백은 `TestWaste`에서 실제 MySQL로 검증했다. 이 JSON 파일은 수동 검수용 기대값이다.
+11. **T025 · 폐기 트랜잭션 검증** — 로트 원가 1,100원과 잔량 5개에서 3개 폐기 후 잔량 2개, 이력 −3개 한 건, 손실 3,300원을 확인한다. 동일 요청 재전송과 별도 3개 폐기 요청에서는 추가 차감이 없어야 한다. 상품 원가를 1,400원으로 변경한 뒤에도 과거 손실은 3,300원이고 새 로트의 기본 원가는 1,400원이다. 판매·폐기 동시 요청에서는 잔량 5개에 각각 4개씩 요청하고, 한 건만 성공해 잔량 1개와 차감 이력 한 건이 남는지 확인한다. 이력 저장 오류를 유도한 뒤 새 연결에서 잔량·원인 기록이 함께 롤백됐는지 확인한다. 동시 요청과 롤백은 `TestWaste`, 폐기 원가·재전송·잔량 초과는 `test_web.py`에서 검증한다. [폐기 시나리오 S4-1~S4-3](spec.md#사용자-스토리-4--실제-폐기-반영과-이력-조회-p2)
 12. **T029 · 폐기 통합 검수** — T028 뒤 `python -m pytest -v test/test_inventory.py::TestWaste test/test_web.py::test_waste_http_preserves_recorded_cost_and_links_the_movement`를 실행한다. S4-1~S4-3, SC-01·SC-05에 맞춰 폐기·실제 손실·변동이력 화면과 DB 기록을 대조한다.
 
 ### US3 · 프로모션 후보와 수익성
