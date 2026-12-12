@@ -16,7 +16,7 @@
 | --- | --- |
 | 백엔드 | Python 3.12, Flask 3.1 계열, `mysql-connector-python`, `tzdata` |
 | 데이터 저장 | MySQL 8.4 LTS, InnoDB, `utf8mb4`, 외래 키와 `CHECK` 제약. 연결 설정은 `INVENTORY_DB_*` 환경변수로 전달 |
-| 프론트엔드 | React로 화면을 구현하고 Tailwind CSS로 스타일을 적용하며 Vite로 실행·빌드한다. 팀이 T002에서 화면별 코드 경로, 로컬 실행·빌드 명령과 Flask 연동 방식을 정한다. 한국어 브라우저 화면으로 시연한다. |
+| 프론트엔드 | Flask에서 Jinja2로 한국어 화면을 렌더링하고 CSS로 스타일을 적용한다. T002의 화면 계약에 템플릿, 실행 방법과 HTML 폼·JSON API 경로를 기록한다. |
 | 테스트 | `pytest`를 `test/requirements-dev.txt`에서 설치한다. 개발·시연과 분리된 MySQL 테스트 스키마와 고정 가능한 점포 시계를 사용한다. 로컬과 GitHub Actions의 실행 명령은 `python -m pytest -v test`다. 화면 연동 검수는 T002에서 확정한 계약을 사용한다. |
 | 동시 처리 | 한 점포 관리자 기준. 두 연결의 동시 차감·중복 제출을 검수하며, 재고와 이력을 쓰는 트랜잭션을 짧게 유지 |
 | 조회 성능 | 상품·날짜 인덱스로 최근 7일 판매와 로트 조회를 제한한다. 상품별 예측은 로트 정렬 후 한 번 순회한다. |

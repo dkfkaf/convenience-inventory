@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros.html" import tag %}
+{% block content %}
+  {% set reasons = {'disposal_risk': '폐기 위험', 'long_unsold': '장기 미판매'} %}
+  {% set offers = {'regular': '정상 판매', 'one_plus_one': '1+1', 'two_plus_one': '2+1'} %}
+  {% set warnings = {'loss': '손실', 'break_even': '손익분기', 'low_profit': '저수익'} %}
+  <a class="back-link" href="{{ url_for('web.promotions') }}"><span aria-hidden="true">←</span> 행사 검토 후보</a>
+  <header class="page-heading">
+    <div>
+      <h1>{{ title }}</h1>
+      <p class="page-meta">
+        <span>기준일 <strong>{{ report.as_of }}</strong></span>
+        <span>판매가 <strong>{{ report.sale_price_won|amount }}원</strong></span>
+        <span>매입원가 <strong>{{ report.purchase_cost_won|amount }}원</strong></span>
+        <span>판매 가능 <strong>{{ report.sellable_quantity|amount }}개</strong></span>
+      </p>
+    </div>
+    <a class="button secondary" href="{{ url_for('web.promotion', product_id=report.product_id) }}">현재 재고 다시 조회</a>
+  </header>
+  {% if report.review_status == 'not_candidate' %}
+    <p class="notice">현재 판매 가능 재고와 위험 상태 기준으로 행사 검토 대상에서 제외됐습니다.</p>
+  {% elif report.review_status == 'deferred' %}
+    <p class="notice">행사 검토 유보 · 현재 재고로 구성할 수 있고 개당 이익이 양수인 행사가 없습니다.</p>
+  {% else %}
+    {% set offer = report.offers[report.recommendation] %}
+    <p class="notice"><strong>{{ offers[report.recommendation] }} 우선 검토</strong> · 개당 이익 {{ offer.profit_per_consumed_unit_won|amount }}원 · 필요 {{ offer.consumed_units|amount }}개{% if offer.warning %} · {{ warnings[offer.warning] }}{% endif %}</p>
+  {% endif %}
+  <section class="panel" aria-labelledby="comparison-title">
+    <div class="panel-heading">
+      <h2 id="comparison-title">판매 방식별 수익성</h2>
+      <div class="actions">{% for reason in report.risk_reasons %}{{ tag(reasons[reason], 'warn') }}{% endfor %}</div>
+    </div>
+    <div class="table-wrap" tabindex="0" aria-label="판매 방식별 수익성 비교 표">
+      <table>
+        <thead><tr><th scope="col">판매 방식</th><th scope="col" class="numeric">구성 매출</th><th scope="col" class="numeric">구성 원가</th><th scope="col" class="numeric">구성 이익</th><th scope="col" class="numeric">개당 이익</th><th scope="col">구성 재고</th><th scope="col">경고</th></tr></thead>
+        <tbody>
+          {% for name, label in offers.items() %}
+            {% set offer = report.offers[name] %}
+            <tr{% if name == report.recommendation %} class="highlighted"{% endif %}>
+              <th scope="row">{{ label }}</th>
+              <td class="numeric">{{ offer.revenue_won|amount }}원</td>
+              <td class="numeric">{{ offer.cost_won|amount }}원</td>
+              <td class="numeric">{{ offer.gross_profit_won|amount }}원</td>
+              <td class="numeric"><strong>{{ offer.profit_per_consumed_unit_won|amount }}원</strong></td>
+              <td>{{ tag('구성 가능', 'good') if offer.can_form else tag('재고 부족', 'warn') }} <span class="subtle">{{ offer.consumed_units|amount }}개 필요</span></td>
+              <td>{% if offer.warning %}{{ tag(warnings[offer.warning], 'danger' if offer.warning == 'loss' else 'warn') }}{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

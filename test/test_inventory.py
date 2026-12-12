@@ -23,6 +23,11 @@ from datetime import timedelta
 from threading import Barrier
 from uuid import uuid4
 
+import pytest
+
+from backend.inventory_app import inventory, waste
+from backend.inventory_app.db import transaction
+
 
 @dataclass(frozen=True)
 class _StoredInventory:
@@ -198,3 +203,60 @@ class TestInventory:
         after = _snapshot(inventory_case, product_id)
         assert after.balances == {lot_id: 1}
         _assert_single_sale(before, after, sale_id, winning_key, 4, {lot_id: 4})
+
+
+def _waste_snapshot(case, product_id):
+    with closing(case.connect()) as connection, transaction(connection, readonly=True) as cursor:
+        records = waste.waste_report(cursor, product_id, None, None)
+        movements = waste.movements(cursor, product_id, None, None)
+    return _snapshot(case, product_id), records, movements
+
+
+class TestWaste:
+    def test_sale_and_waste_cannot_both_deduct_the_same_units(self, inventory_case):
+        product, (lot,) = _seed(inventory_case, (5, 1))
+        barrier = Barrier(2, timeout=10)
+
+        def sell():
+            with closing(inventory_case.connect()) as connection:
+                barrier.wait()
+                status, _ = inventory_case.record_sale(connection, product_id=product, quantity=4, request_key=str(uuid4()))
+                return status
+
+        def discard():
+            with closing(inventory_case.connect()) as connection:
+                barrier.wait()
+                try:
+                    waste.record_waste(connection, lot, inventory_case.today, 4, "파손", str(uuid4()), clock=inventory_case.clock)
+                except inventory.InventoryError as error:
+                    return error.code
+                return "discarded"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sale = pool.submit(sell)
+            disposal = pool.submit(discard)
+            outcomes = sale.result(timeout=20), disposal.result(timeout=20)
+
+        assert outcomes in (("sold", "insufficient_stock"), ("insufficient_stock", "discarded"))
+        stored, report, movements = _waste_snapshot(inventory_case, product)
+        assert stored.balances == {lot: 1}
+        issued = [row for row in movements if row["quantity_delta"] < 0]
+        assert [row["quantity_delta"] for row in issued] == [-4]
+        if outcomes[0] == "sold":
+            assert len(stored.sales) == 1 and not report["waste"]
+            assert issued[0]["kind"] == "SALE"
+        else:
+            assert not stored.sales and len(report["waste"]) == 1
+            assert issued[0]["kind"] == "WASTE"
+
+    def test_waste_rolls_back_if_writing_movement_fails(self, inventory_case, monkeypatch):
+        product, (lot,) = _seed(inventory_case, (5, -1))
+        before = _waste_snapshot(inventory_case, product)
+
+        def fail_write(*args, **kwargs):
+            raise RuntimeError("movement write failed")
+
+        monkeypatch.setattr(waste, "_movement", fail_write)
+        with closing(inventory_case.connect()) as connection, pytest.raises(RuntimeError, match="movement write failed"):
+            waste.record_waste(connection, lot, inventory_case.today, 3, "소비기한 경과", str(uuid4()), clock=inventory_case.clock)
+        assert _waste_snapshot(inventory_case, product) == before

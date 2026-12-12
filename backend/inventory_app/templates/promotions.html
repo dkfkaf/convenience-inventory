@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import tag %}
+{% block content %}
+  {% set reasons = {'disposal_risk': '폐기 위험', 'long_unsold': '장기 미판매'} %}
+  <header class="page-heading">
+    <div><h1>{{ title }}</h1><p class="page-meta">기준일 {{ report.as_of }}</p></div>
+    <a class="button secondary" href="{{ url_for('web.risks') }}">위험 경보 보기</a>
+  </header>
+  <section class="panel" aria-labelledby="candidates-title">
+    <div class="panel-heading"><h2 id="candidates-title">행사 검토 후보</h2><span class="subtle">{{ report.candidates|length }}개 상품</span></div>
+    {% if report.candidates %}
+      <div class="table-wrap" tabindex="0" aria-label="행사 검토 후보 표">
+        <table>
+          <thead><tr><th scope="col">상품명</th><th scope="col">검토 사유</th><th scope="col">가까운 위험 소비기한</th><th scope="col" class="numeric">판매 가능</th></tr></thead>
+          <tbody>
+            {% for candidate in report.candidates %}
+              <tr>
+                <th scope="row"><a class="table-link" href="{{ url_for('web.promotion', product_id=candidate.product_id) }}">{{ candidate.name }}</a></th>
+                <td>{% for reason in candidate.risk_reasons %}{{ tag(reasons[reason], 'warn') }} {% else %}—{% endfor %}</td>
+                <td>{{ candidate.nearest_risk_expiry or '—' }}</td>
+                <td class="numeric">{{ candidate.sellable_quantity|amount }}개</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">판매 가능 재고가 있는 폐기 위험·장기 미판매 상품이 없습니다.</p>
+    {% endif %}
+  </section>
+{% endblock %}

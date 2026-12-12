@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="stock-workspace">
+    <header class="inventory-heading">
+      <h1>상품·재고</h1>
+      <a class="button primary" href="{{ url_for('web.product_form', **filters) }}">상품 등록 <span aria-hidden="true">+</span></a>
+    </header>
+    <div class="inventory-columns{{ ' has-selection' if explicit_product else '' }}">
+      <section class="inventory-catalog" aria-labelledby="catalog-title">
+        <div class="catalog-head">
+          <div class="catalog-title">
+            <h2 id="catalog-title">상품 목록</h2>
+            <span class="subtle">{{ products|length }}개</span>
+          </div>
+          <form class="catalog-search" action="{{ url_for('web.products') }}" method="get" aria-label="상품 검색과 필터">
+            <div class="field search-field">
+              <label class="sr-only" for="product-query">상품명 검색</label>
+              <input id="product-query" type="search" name="q" value="{{ filters.q or '' }}" placeholder="상품명 검색" maxlength="120">
+            </div>
+            <div class="field">
+              <label class="sr-only" for="stock-filter">재고 상태</label>
+              <select id="stock-filter" name="stock">
+                {% for value, label in stock_filters.items() %}
+                  <option value="{{ value }}"{% if value == (filters.stock or '') %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="button secondary">조회</button>
+          </form>
+        </div>
+        {% if products %}
+          <div class="catalog-columns" aria-hidden="true"><span>상품명</span><span>판매 가능</span></div>
+          <ul class="catalog-list">
+            {% for item in products %}
+              <li>
+                <a class="catalog-item" href="{{ url_for('web.product', product_id=item.id, **filters) }}"
+                  aria-labelledby="item-name-{{ item.id }}" aria-describedby="item-stock-{{ item.id }}{% if item.expired %} item-expiry-{{ item.id }}{% endif %}"
+                  {% if product and item.id == product.id %} aria-current="page"{% endif %}>
+                  <div>
+                    <span class="catalog-name" id="item-name-{{ item.id }}">{{ item.name }}</span>
+                    {% if item.expired %}<span class="catalog-expiry" id="item-expiry-{{ item.id }}">기한 경과 {{ item.expired|amount }}개</span>{% endif %}
+                  </div>
+                  <span class="catalog-quantity{{ ' is-zero' if item.available == 0 else '' }}" id="item-stock-{{ item.id }}"><span class="sr-only">판매 가능 </span><strong>{{ item.available|amount }}</strong><span>개</span></span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% elif filters.q or filters.stock %}
+          <div class="catalog-empty">
+            <p>검색 조건에 맞는 상품이 없습니다.</p>
+            <a class="table-link" href="{{ url_for('web.products') }}">필터 초기화</a>
+          </div>
+        {% else %}
+          <p class="catalog-empty">등록된 상품이 없습니다.</p>
+        {% endif %}
+      </section>
+      <div class="inventory-detail">
+        {% if product %}
+          {% include "product.html" %}
+        {% else %}
+          <p class="detail-empty">상품을 선택하면 재고와 변동이력을 볼 수 있습니다.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

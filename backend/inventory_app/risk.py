@@ -30,6 +30,19 @@ def confirmation_days(cursor, today):
             for i in range(7)]
 
 
+def confirmation_details(cursor, today):
+    days = confirmation_days(cursor, today)
+    cursor.execute(
+        """SELECT sold_on, SUM(quantity) AS quantity FROM sales
+           WHERE sold_on >= %s AND sold_on < %s GROUP BY sold_on""",
+        (days[0]["sales_on"], today),
+    )
+    totals = {row["sold_on"]: int(row["quantity"]) for row in cursor.fetchall()}
+    for day in days:
+        day["observed_quantity"] = totals.get(day["sales_on"], 0)
+    return days
+
+
 # 판매 관찰 기간과 확인 상태를 검토하고 상품과 로트의 위험을 계산합니다.
 def assess(product, lots, observed, confirmed_count, today):
     # 7일 관찰과 날짜별 확인을 모두 충족해야 평균을 계산합니다.
@@ -62,7 +75,7 @@ def assess(product, lots, observed, confirmed_count, today):
             status = "expiring" if days <= 3 else "normal"
             if daily is not None:
                 # 앞선 로트에 이미 배정된 수요를 빼서 같은 수요를 두 번 세지 않습니다.
-                sold = min(balance, max(Fraction(0), daily * (days + 1) - allocated))
+                sold = min(Fraction(balance), max(Fraction(0), daily * (days + 1) - allocated))
                 allocated += sold
                 unsold = balance - sold
                 forecast = {"projected_sold": sold, "projected_unsold": unsold,

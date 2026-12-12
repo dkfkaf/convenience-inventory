@@ -2,10 +2,13 @@
 
 import os
 from contextlib import closing
+from uuid import uuid4
 
 import mysql.connector
 import pytest
 from mysql.connector import errorcode
+
+from backend.inventory_app.db import initialize
 
 
 def _required_env(name):
@@ -59,3 +62,24 @@ def test_mysql_84_uses_the_designated_test_schema():
 
     assert database == test_schema, f"선택된 스키마는 {database!r}, 기대값은 {test_schema!r}입니다."
     assert version.startswith("8.4."), f"MySQL 8.4가 필요하지만 서버 버전은 {version!r}입니다."
+
+
+def test_schema_constraints_and_reinitialization(inventory_case):
+    with closing(inventory_case.connect()) as connection, closing(connection.cursor(buffered=True)) as cursor:
+        product = inventory_case.create_product(connection, name="제약 검수", sale_price_won=2000, purchase_cost_won=1100)
+        lot = inventory_case.register_lot(connection, product_id=product, quantity=5, expires_on=None, request_key=str(uuid4()))
+        cursor.execute("SELECT MAX(id) + 1 FROM products")
+        missing_product, = cursor.fetchone()
+
+        with pytest.raises(mysql.connector.Error) as invalid_balance:
+            cursor.execute("UPDATE stock_lots SET remaining_quantity = -1 WHERE id = %s", (lot,))
+        assert invalid_balance.value.errno == 3819
+        with pytest.raises(mysql.connector.Error) as invalid_reference:
+            cursor.execute("UPDATE stock_lots SET product_id = %s WHERE id = %s", (missing_product, lot))
+        assert invalid_reference.value.errno == errorcode.ER_NO_REFERENCED_ROW_2
+
+        initialize(connection)
+        cursor.execute("SELECT product_id, remaining_quantity FROM stock_lots WHERE id = %s", (lot,))
+        assert cursor.fetchone() == (product, 5)
+        cursor.execute("SELECT kind, quantity_delta FROM inventory_movements WHERE lot_id = %s", (lot,))
+        assert cursor.fetchall() == [("RECEIPT", 5)]

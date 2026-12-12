@@ -1,0 +1,69 @@
+{% macro metric(label, value, unit='개', tone='') %}
+  <div class="metric {{ tone }}">
+    <dt>{{ label }}</dt>
+    <dd>{{ value|amount }}<span>{{ unit }}</span></dd>
+  </div>
+{% endmacro %}
+
+{% macro stock_summary(stock) %}
+  <dl class="stock-summary">
+    {{ metric('총 보유', stock.on_hand) }}
+    {{ metric('판매 가능', stock.available, tone='available') }}
+    {{ metric('기한 경과', stock.expired, tone='danger') }}
+  </dl>
+{% endmacro %}
+
+{% macro tag(label, tone='neutral') %}
+  <span class="tag {{ tone }}">{{ label }}</span>
+{% endmacro %}
+
+{% macro form_token(csrf_token, request_key=none) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if request_key %}<input type="hidden" name="request_key" value="{{ request_key }}">{% endif %}
+{% endmacro %}
+
+{% macro message(error) %}
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+{% endmacro %}
+
+{% macro feedback() %}
+  {% for item in get_flashed_messages() %}<p class="notice" role="status">{{ item }}</p>{% endfor %}
+{% endmacro %}
+
+{% macro invalid(error, name) -%}
+  {% if error and error.field == name %} aria-invalid="true"{% endif %}
+{%- endmacro %}
+
+{% macro field(name, label, values, error, type='text', minimum=none, required=true, placeholder=none) %}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, '') if values.get(name) is not none else '' }}"
+      {% if minimum is not none %} min="{{ minimum }}" step="1" max="9223372036854775807"{% endif %}
+      {% if placeholder is not none %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{{ invalid(error, name) }}>
+  </div>
+{% endmacro %}
+
+{% macro product_select(products, selected, field_id, empty, required=false, error=none) %}
+  <select id="{{ field_id }}" name="product_id"{% if required %} required{% endif %}{{ invalid(error, 'product_id') }}>
+    <option value="">{{ empty }}</option>
+    {% for product in products %}
+      <option value="{{ product.id }}"{% if product.id|string == selected|string %} selected{% endif %}>{{ product.name }}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
+
+{% macro record_filters(endpoint, products, filters, filter_error) %}
+  <form method="get" action="{{ url_for(endpoint) }}" class="filters" aria-label="기록 조회 조건">
+    <div class="field">
+      <label for="filter-product">조회 상품</label>
+      {{ product_select(products, filters.product_id, 'filter-product', '전체 상품', error=filter_error) }}
+    </div>
+    {{ field('from', '시작일', filters, filter_error, 'date', required=false) }}
+    {{ field('to', '종료일', filters, filter_error, 'date', required=false) }}
+    <div class="actions">
+      <button class="button secondary">조회</button>
+      <a class="button quiet" href="{{ url_for(endpoint) }}">초기화</a>
+    </div>
+    {{ message(filter_error) }}
+  </form>
+{% endmacro %}

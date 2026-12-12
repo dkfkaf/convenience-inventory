@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | 편의점 재고관리</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='inventory.css') }}">
+  <script src="{{ url_for('static', filename='inventory.js') }}" data-root="{{ url_for('web.products') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 이동</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('web.products') }}">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        편의점 재고관리
+      </a>
+      <nav class="navigation" aria-label="주 메뉴">
+        {% for endpoint, label in navigation %}
+          <a href="{{ url_for('web.' ~ endpoint) }}"{% if endpoint == section %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </aside>
+    <main id="main-content" class="workspace" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
