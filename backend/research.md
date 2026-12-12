@@ -25,8 +25,8 @@
 - **근거** — 같은 상품의 수요는 상품 전체에 한 번 배정된다. 현재 모든 로트가 이미 보유 중이므로 각 기한까지의 수요 상한에서 앞선 배정을 차감할 수 있다. 현재 검수 예시의 예상 판매는 3개·6개이며, 무작위 10,000개 예측 사례를 일별 배정 결과와 비교해 같은 결과를 확인했다. 이 방식은 50% 경계와 예상 미판매가 정확히 0인 경우도 정확히 판단한다. [Python fractions](https://docs.python.org/3.12/library/fractions.html)
 - **검토한 대안** — 날짜별 반복 배정도 동일한 정책을 구현할 수 있으므로 소형 검수 사례의 비교 기준으로 적합하다. 누적 방식은 기한까지의 날짜 수와 별개로 정렬된 로트를 한 번씩 순회한다.
 
-## 5. 프론트엔드 팀 합의와 검수 환경
+## 5. 화면 구성과 검수 환경
 
-- **결정** — 프론트엔드는 React·Tailwind CSS·Vite로 확정했다. 팀이 T002에서 화면 소스 경로, 실행·빌드 명령과 Flask 연동 방식을 정하고 [화면 계약](../front-end/contracts/ui.md#팀-결정과-화면별-소스-경로)에 기록한다. 화면이 제공할 업무 결과와 입력은 해당 계약을 기준으로 한다.
-- **근거** — 백엔드 담당은 프론트엔드의 실행·연동 방식 합의와 병렬로 Flask·MySQL 기반을 구축할 수 있고, 테스트 담당은 실제 MySQL에서 제약·차감·동시성을 준비할 수 있다. 화면 연동 검수는 기술과 전달 방식 합의 이후 확정한다.
-- **검수 환경** — 개발과 시연·테스트에 서로 다른 MySQL 스키마를 사용한다. GitHub Actions의 Linux 러너에서 테스트용 MySQL 서비스 컨테이너를 실행하고, 별도 스키마에서 `python -m pytest -v test`를 실행한다. Flask 클라이언트와 MySQL 테스트 데이터는 pytest 픽스처로 재사용한다. [GitHub Actions 서비스 컨테이너](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers)
+- **결정** — Flask에서 Jinja2로 HTML 화면을 렌더링하고 CSS로 화면을 구성한다. 화면의 라우트는 `web.py`, JSON API는 `routes.py`에 두며 두 경로가 업무 서비스를 공유한다. [화면 계약](../front-end/contracts/ui.md)
+- **근거** — 한 Flask 프로세스로 로컬 시연과 테스트를 실행할 수 있다. 서버가 폼 제출, 입력 오류, 저장 후 이동을 처리하고 JavaScript는 입력 편의와 기존 해시 주소 이동을 지원한다.
+- **검수 환경** — 개발·시연과 분리한 MySQL 테스트 스키마를 사용한다. GitHub Actions의 Linux 러너에서 MySQL 8.4 서비스 DB를 띄워 `python -m pytest -v test`와 `python -m pytest -v test/browser_flows.py`를 각각 실행한다. 브라우저 검수는 JavaScript를 끈 Chromium으로 실행한다. [실행·검수 가이드](../test/quickstart.md)

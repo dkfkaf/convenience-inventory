@@ -57,7 +57,7 @@ def products(connection, today, product_id=None):
             FROM stock_lots GROUP BY product_id
         ) t ON t.product_id = p.id
     """
-    with closing(connection.cursor(dictionary=True, buffered=True)) as cursor:
+    with transaction(connection, isolation="REPEATABLE READ", readonly=True) as cursor:
         if product_id is None:
             cursor.execute(sql + " ORDER BY p.id", (today,))
             rows = cursor.fetchall()
@@ -129,13 +129,14 @@ def _movement(cursor, lot_id, kind, delta, recorded_at, sale_id=None, waste_id=N
 
 
 # 로트와 입고 이력을 같은 트랜잭션에 저장합니다.
-def register_lot(connection, product_id, quantity, expires_on, unit_cost, request_key, today, recorded_at):
+def register_lot(connection, product_id, quantity, expires_on, unit_cost, request_key, *, clock):
     fingerprint = _fingerprint(product_id, quantity, expires_on, unit_cost)
     with _stock_write(connection) as cursor:
         product = _product(cursor, product_id, lock=True)
         existing = _replay(cursor, "stock_lots", request_key, fingerprint)
         if existing is not None:
             return existing, True
+        today, recorded_at = clock()
         if unit_cost is None:
             unit_cost = product["purchase_cost_won"]
         cursor.execute(
@@ -151,13 +152,14 @@ def register_lot(connection, product_id, quantity, expires_on, unit_cost, reques
 
 
 # 판매 가능한 로트를 소비기한 순으로 차감하고 판매와 이력을 함께 저장합니다.
-def record_sale(connection, product_id, quantity, request_key, today, recorded_at):
+def record_sale(connection, product_id, quantity, request_key, *, clock):
     fingerprint = _fingerprint(product_id, quantity)
     with _stock_write(connection) as cursor:
         _product(cursor, product_id, lock=True)
         existing = _replay(cursor, "sales", request_key, fingerprint)
         if existing is not None:
             return existing, True
+        today, recorded_at = clock()
         cursor.execute(
             """SELECT id, remaining_quantity FROM stock_lots
                WHERE product_id = %s AND remaining_quantity > 0

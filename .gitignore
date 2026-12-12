@@ -1,2 +1,10 @@
 # 설계 보고서와 WBS 산출물
 /output/wbs/
+
+# Local development dependencies and environment settings
+/.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example

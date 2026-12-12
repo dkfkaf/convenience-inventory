@@ -46,19 +46,23 @@ def seed(connection, today, recorded_at):
         forecast = _product(cursor, "시연 삼각김밥 · 위험 예측")
         forecast_lot = _lot(cursor, forecast, past, today, 26, 21, past_recorded)
         _lot(cursor, forecast, past, today + timedelta(days=2), 8, 0, past_recorded)
+        midnight = _product(cursor, "시연 김밥 · 자정 경계")
+        midnight_lot = _lot(cursor, midnight, past, today, 23, 21, past_recorded)
 
         for days in range(7, 0, -1):
             sold_on = today - timedelta(days=days)
             when = recorded_at - timedelta(days=days)
             cursor.execute("INSERT INTO sales_day_confirmations VALUES (%s, %s)", (sold_on, when))
-            if days in (7, 4, 1):
+            if days not in (7, 4, 1):
+                continue
+            for product_id, lot_id in ((forecast, forecast_lot), (midnight, midnight_lot)):
                 cursor.execute(
                     """INSERT INTO sales
                        (product_id, sold_on, recorded_at_utc, quantity, request_key, request_fingerprint)
                        VALUES (%s, %s, %s, 7, %s, %s)""",
-                    (forecast, sold_on, when, str(uuid4()), _fingerprint(forecast, 7)),
+                    (product_id, sold_on, when, str(uuid4()), _fingerprint(product_id, 7)),
                 )
-                _movement(cursor, forecast_lot, "SALE", -7, when, sale_id=cursor.lastrowid)
+                _movement(cursor, lot_id, "SALE", -7, when, sale_id=cursor.lastrowid)
 
         sale = _product(cursor, "시연 도시락 · 판매 차감")
         _lot(cursor, sale, past, today, 2, 0, past_recorded)
@@ -72,6 +76,8 @@ def seed(connection, today, recorded_at):
         _lot(cursor, disposal, past, today - timedelta(days=1), 5, 0, past_recorded)
         limited = _product(cursor, "시연 요구르트 · 행사 수량 부족")
         _lot(cursor, limited, past, today + timedelta(days=1), 2, 0, past_recorded)
+        new_stock = _product(cursor, "시연 컵과일 · 관찰 기간 부족")
+        _lot(cursor, new_stock, today - timedelta(days=3), today + timedelta(days=2), 5, 0, recorded_at - timedelta(days=3))
 
 
 # 고정된 시연 날짜를 확인하고 Flask CLI에서 데이터를 생성합니다.

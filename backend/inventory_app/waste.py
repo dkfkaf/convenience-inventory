@@ -2,7 +2,7 @@ from .inventory import InventoryError, _fingerprint, _movement, _product, _repla
 
 
 # 로트의 잔량 차감, 폐기 기록, 재고 변동을 한 트랜잭션에 저장합니다.
-def record_waste(connection, lot_id, disposed_on, quantity, reason, request_key, today, recorded_at):
+def record_waste(connection, lot_id, disposed_on, quantity, reason, request_key, *, clock):
     fingerprint = _fingerprint(lot_id, disposed_on, quantity, reason)
     with _stock_write(connection) as cursor:
         cursor.execute("SELECT product_id FROM stock_lots WHERE id = %s", (lot_id,))
@@ -15,6 +15,7 @@ def record_waste(connection, lot_id, disposed_on, quantity, reason, request_key,
             return existing, True
         cursor.execute("SELECT * FROM stock_lots WHERE id = %s FOR UPDATE", (lot_id,))
         lot = cursor.fetchone()
+        today, recorded_at = clock()
         if not lot["registered_on"] <= disposed_on <= today:
             raise InventoryError("invalid_input", "폐기일은 입고일과 오늘 사이여야 합니다.", field="disposed_on")
         cursor.execute(

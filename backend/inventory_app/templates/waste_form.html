@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import form_token, message, product_select %}
+{% from "stock_fields.html" import waste_fields %}
+{% block content %}
+  {% set previous = url_for('web.waste', product_id=product.id if product else none) %}
+  {% set lots = product.lots|selectattr('remaining_quantity')|list if product else [] %}
+  <div class="waste-workspace">
+    <a class="back-link" href="{{ previous }}"><span aria-hidden="true">←</span> 폐기 기록</a>
+    <header class="waste-heading"><h1>{{ title }}</h1></header>
+    {% if not lots %}{{ message(error) }}{% endif %}
+    <div class="waste-entry-columns">
+      <section class="panel" aria-labelledby="waste-select-title">
+        <div class="panel-heading"><h2 id="waste-select-title">상품 선택</h2></div>
+        <form method="get" action="{{ url_for('web.waste_form') }}" class="form-panel" aria-label="폐기 상품 선택">
+          <div class="field">
+            <label for="waste-product">상품</label>
+            {{ product_select(products, product.id if product else '', 'waste-product', '상품 선택', true) }}
+          </div>
+          <div class="actions"><button class="button secondary">로트 조회</button></div>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="waste-entry-title">
+        <div class="panel-heading">
+          <h2 id="waste-entry-title">폐기 정보</h2>
+          {% if product %}<p class="subtle">{{ product.name }}</p>{% endif %}
+        </div>
+        {% if lots %}
+          <form method="post" class="form-panel" aria-label="폐기 등록">
+            {{ form_token(csrf_token, request_key) }}
+            <input type="hidden" name="product_id" value="{{ product.id }}">
+            {{ message(error) }}
+            {{ waste_fields(lots, values, error) }}
+            <div class="form-actions">
+              <a class="button secondary" href="{{ previous }}">취소</a>
+              <button class="button primary">폐기 저장</button>
+            </div>
+          </form>
+        {% elif product %}
+          <p class="empty-state">이 상품에는 폐기할 잔량이 없습니다.</p>
+        {% else %}
+          <p class="empty-state">상품을 선택하고 로트를 조회하면 폐기 정보를 입력할 수 있습니다.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endblock %}

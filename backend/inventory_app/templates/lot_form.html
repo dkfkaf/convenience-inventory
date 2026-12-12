@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import form_token, message %}
+{% from "stock_fields.html" import lot_fields %}
+{% block content %}
+  {% set previous = url_for('web.product', product_id=product.id) %}
+  <a class="back-link" href="{{ previous }}"><span aria-hidden="true">←</span> 상품 상세</a>
+  <header class="page-heading">
+    <div><h1>{{ title }}</h1><p class="page-meta">{{ product.name }}</p></div>
+  </header>
+  <form method="post" class="panel form-panel" aria-label="{{ title }}">
+    {{ form_token(csrf_token, request_key) }}
+    {{ message(error) }}
+    {{ lot_fields(product, values, error) }}
+    <div class="form-actions">
+      <a class="button secondary" href="{{ previous }}">취소</a>
+      <button class="button primary">로트 등록</button>
+    </div>
+  </form>
+{% endblock %}

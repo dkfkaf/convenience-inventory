@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "macros.html" import feedback, field, form_token, invalid, message, record_filters, tag %}
+{% block content %}
+  <header class="page-heading">
+    <h1>{{ title }}</h1>
+    <a class="table-link" href="#sale-confirmations">판매 확인 관리</a>
+  </header>
+  {{ feedback() }}
+  <section class="panel" aria-labelledby="sale-form-title">
+    <div class="panel-heading"><h2 id="sale-form-title">판매 등록</h2></div>
+    {% if products %}
+      <form class="entry" method="post" aria-label="판매 등록">
+        {{ form_token(csrf_token, request_key) }}
+        <div class="field">
+          <label for="sale-product">상품</label>
+          <select id="sale-product" name="product_id" required{{ invalid(error, 'product_id') }}>
+            <option value="">상품 선택</option>
+            {% for product in products %}
+              <option value="{{ product.id }}" data-stock="{{ product.available|amount }}개"{% if selected and selected.id == product.id %} selected{% endif %}>{{ product.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {{ field('quantity', '판매 수량 (개)', values, error, 'number', 1) }}
+        <button class="button primary">판매 저장</button>
+        <p class="subtle" id="sale-availability"{% if not selected %} hidden{% endif %}>현재 판매 가능 <strong class="available-text">{{ (selected.available|amount ~ '개') if selected else '' }}</strong></p>
+        {{ message(error) }}
+      </form>
+    {% else %}
+      <p class="empty-state">판매를 기록하려면 <a class="table-link" href="{{ url_for('web.products') }}">상품과 로트</a>를 먼저 등록하세요.</p>
+    {% endif %}
+  </section>
+  <section class="panel" aria-labelledby="sales-title">
+    <div class="panel-heading"><h2 id="sales-title">판매 기록</h2><span class="subtle">{{ sales|length }}건</span></div>
+    {{ record_filters('web.sales', products, filters, filter_error) }}
+    {% if sales %}
+      <div class="table-wrap" tabindex="0" aria-label="판매 기록 표">
+        <table>
+          <thead><tr><th scope="col">판매일</th><th scope="col">상품명</th><th scope="col" class="numeric">판매 수량</th><th scope="col">로트별 차감</th></tr></thead>
+          <tbody>
+            {% for sale in sales %}
+              <tr{% if sale.id|string == record_id %} class="highlighted"{% endif %}>
+                <td>{{ sale.sold_on }}</td>
+                <th scope="row"><a class="table-link" href="{{ url_for('web.product', product_id=sale.product_id) }}">{{ sale.product_name }}</a></th>
+                <td class="numeric">{{ sale.quantity|amount }}개</td>
+                <td><ul class="deductions">{% for lot in sale.deductions %}<li>로트 #{{ lot.lot_id }} · {{ lot.quantity|amount }}개</li>{% endfor %}</ul></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif not filter_error %}
+      <p class="empty-state">해당 기간과 상품에 판매 기록이 없습니다.</p>
+    {% endif %}
+  </section>
+  <section class="panel" id="sale-confirmations" aria-labelledby="confirmation-title">
+    <div class="panel-heading">
+      <h2 id="confirmation-title">최근 7일 판매 확인</h2>
+      <span class="subtle">{{ days|selectattr('confirmed')|list|length }}일 / 7일 확인</span>
+    </div>
+    <p class="panel-body subtle">점포 전체 판매 입력이 끝난 날을 확인으로 표시하세요. 확인된 날의 누락 판매는 0개로 계산합니다.</p>
+    <div class="table-wrap" tabindex="0" aria-label="판매 확인 표">
+      <table>
+        <thead><tr><th scope="col">판매일</th><th scope="col">기록된 판매 수량</th><th scope="col">확인 상태</th><th scope="col">변경</th></tr></thead>
+        <tbody>
+          {% for day in days|reverse %}
+            {% set label = '확인 취소' if day.confirmed else '판매 확인' %}
+            <tr>
+              <th scope="row">{{ day.sales_on }}</th>
+              <td>{% if day.confirmed %}{{ day.observed_quantity|amount }}개{% elif day.observed_quantity %}기록 {{ day.observed_quantity|amount }}개{% else %}미상{% endif %}</td>
+              <td>{{ tag('확인', 'good') if day.confirmed else tag('미확인', 'warn') }}</td>
+              <td>
+                <form method="post" action="{{ url_for('web.confirm_sale_day', **filters) }}">
+                  {{ form_token(csrf_token) }}
+                  <input type="hidden" name="sales_on" value="{{ day.sales_on }}">
+                  <input type="hidden" name="confirmed" value="{{ 'no' if day.confirmed else 'yes' }}">
+                  <button class="button secondary compact" aria-label="{{ day.sales_on }} {{ label }}">{{ label }}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

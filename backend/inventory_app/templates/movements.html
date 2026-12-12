@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import record_filters %}
+{% from "movement_table.html" import movement_table %}
+{% block content %}
+  <header class="page-heading"><h1>{{ title }}</h1></header>
+  <section class="panel" aria-labelledby="movements-title">
+    <div class="panel-heading">
+      <h2 id="movements-title">입고·판매·폐기 내역</h2>
+      <span class="subtle">기록 시각 · 한국 표준시</span>
+    </div>
+    {{ record_filters('web.movements', products, filters, filter_error) }}
+    {% if movements %}
+      {{ movement_table(movements) }}
+    {% elif not filter_error %}
+      <p class="empty-state">해당 기간과 상품에 변동이력이 없습니다.</p>
+    {% endif %}
+  </section>
+{% endblock %}

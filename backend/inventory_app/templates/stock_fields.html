@@ -1,0 +1,37 @@
+{% from "macros.html" import field, invalid %}
+
+{% macro lot_fields(product, values, error) %}
+  {{ field('quantity', '입고 수량 (개)', values, error, 'number', 1) }}
+  <div class="form-columns">
+    <div class="field">
+      <label for="expiry_kind">소비기한 유형</label>
+      <select id="expiry_kind" name="expiry_kind"{{ invalid(error, 'expiry_kind') }}>
+        <option value="dated">기한 있음</option>
+        <option value="none"{% if values.expiry_kind == 'none' %} selected{% endif %}>기한 없음</option>
+      </select>
+    </div>
+    {{ field('expires_on', '소비기한', values, error, 'date', required=false) }}
+  </div>
+  {{ field('unit_cost_won', '로트 매입원가 (원, 선택)', values, error, 'number', 0, required=false, placeholder=product.purchase_cost_won) }}
+  <p class="subtle">로트 매입원가를 비우면 기본 매입원가 {{ product.purchase_cost_won|amount }}원을 적용합니다.</p>
+{% endmacro %}
+
+{% macro waste_fields(lots, values, error) %}
+  <div class="field">
+    <label for="lot_id">로트</label>
+    <select id="lot_id" name="lot_id" required{{ invalid(error, 'lot_id') }}>
+      <option value="">로트 선택</option>
+      {% for lot in lots %}
+        <option value="{{ lot.id }}"{% if lot.id == values.get('lot_id') %} selected{% endif %}>#{{ lot.id }} · {{ lot.expires_on or '기한 없음' }} · 잔량 {{ lot.remaining_quantity|amount }}개 · 원가 {{ lot.unit_cost_won|amount }}원</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-columns">
+    {{ field('quantity', '폐기 수량 (개)', values, error, 'number', 1) }}
+    {{ field('disposed_on', '폐기일', values, error, 'date') }}
+  </div>
+  <div class="field">
+    <label for="reason">폐기 사유</label>
+    <textarea id="reason" name="reason" rows="3" required{{ invalid(error, 'reason') }}>{{ values.get('reason', '') }}</textarea>
+  </div>
+{% endmacro %}

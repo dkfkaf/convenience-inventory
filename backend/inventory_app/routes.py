@@ -27,6 +27,9 @@ def _invalid(field, message):
 
 # 요청 본문을 JSON 객체로 읽고 형식을 검사합니다.
 def _payload():
+    origin = request.headers.get("Origin")
+    if origin is not None and origin != request.host_url.rstrip("/"):
+        raise InventoryError("invalid_origin", "재고관리 화면에서 요청을 다시 보내세요.", 403)
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         raise _invalid(None, "JSON 객체를 입력하세요.")
@@ -95,30 +98,38 @@ def product_list():
 def product_detail(product_id):
     today, _ = _clock()
     product = inventory.products(get_db(), today, _integer(product_id, "product_id"))
-    product["lots"] = _json(product["lots"])
-    return product
+    return _json({**product, "as_of": today})
 
 
 # 상품의 이름·가격·원가를 검증하고 등록 또는 수정합니다.
 @routes.post("/products")
 @routes.post("/products/<int:product_id>")
 def product_save(product_id=None):
-    payload = _payload()
-    name = _required_text(payload.get("name"), "name", "상품명")
-    price = _integer(payload.get("sale_price_won"), "sale_price_won")
-    cost = _integer(payload.get("purchase_cost_won"), "purchase_cost_won", 0)
-    if product_id is not None:
-        _integer(product_id, "product_id")
-    saved_id = inventory.save_product(get_db(), name.strip(), price, cost, product_id)
+    saved_id = save_product(_payload(), product_id)
     return {"id": saved_id}, 201 if product_id is None else 200, {
         "Location": url_for(".product_detail", product_id=saved_id),
     }
 
 
+def save_product(payload, product_id=None):
+    name = _required_text(payload.get("name"), "name", "상품명")
+    price = _integer(payload.get("sale_price_won"), "sale_price_won")
+    cost = _integer(payload.get("purchase_cost_won"), "purchase_cost_won", 0)
+    if product_id is not None:
+        _integer(product_id, "product_id")
+    return inventory.save_product(get_db(), name, price, cost, product_id)
+
+
 # 소비기한과 입고 수량을 검증하고 재고 로트를 등록합니다.
 @routes.post("/products/<int:product_id>/lots")
 def lot_save(product_id):
-    payload = _payload()
+    lot_id, replay = save_lot(_payload(), product_id)
+    return {"id": lot_id, "replayed": replay}, 200 if replay else 201, {
+        "Location": url_for(".product_detail", product_id=product_id),
+    }
+
+
+def save_lot(payload, product_id):
     quantity = _integer(payload.get("quantity"), "quantity")
     expiry_kind = payload.get("expiry_kind")
     expires_on = payload.get("expires_on")
@@ -134,25 +145,24 @@ def lot_save(product_id):
         cost = _integer(cost, "unit_cost_won", 0)
     key = _request_key(payload)
     _integer(product_id, "product_id")
-    today, recorded_at = _clock()
-    lot_id, replay = inventory.register_lot(get_db(), product_id, quantity, expires_on, cost, key, today, recorded_at)
-    return {"id": lot_id, "replayed": replay}, 200 if replay else 201, {
-        "Location": url_for(".product_detail", product_id=product_id),
-    }
+    return inventory.register_lot(get_db(), product_id, quantity, expires_on, cost, key, clock=_clock)
 
 
 # 판매 요청을 검증하고 차감 결과 또는 기존 판매 ID를 반환합니다.
 @routes.post("/sales")
 def sale_save():
     payload = _payload()
+    sale_id, replay = save_sale(payload)
+    return {"id": sale_id, "replayed": replay}, 200 if replay else 201, {
+        "Location": url_for(".sale_list", product_id=payload["product_id"]),
+    }
+
+
+def save_sale(payload):
     product_id = _integer(payload.get("product_id"), "product_id")
     quantity = _integer(payload.get("quantity"), "quantity")
     key = _request_key(payload)
-    today, recorded_at = _clock()
-    sale_id, replay = inventory.record_sale(get_db(), product_id, quantity, key, today, recorded_at)
-    return {"id": sale_id, "replayed": replay}, 200 if replay else 201, {
-        "Location": url_for(".sale_list", product_id=product_id),
-    }
+    return inventory.record_sale(get_db(), product_id, quantity, key, clock=_clock)
 
 
 # 상품 ID와 양끝을 포함하는 조회 기간을 검증합니다.
@@ -184,8 +194,8 @@ def sale_list():
 @routes.get("/sales/day-confirmations")
 def confirmation_list():
     today, _ = _clock()
-    with transaction(get_db(), readonly=True) as cursor:
-        days = risk.confirmation_days(cursor, today)
+    with transaction(get_db(), isolation="REPEATABLE READ", readonly=True) as cursor:
+        days = risk.confirmation_details(cursor, today)
     return _json({"as_of": today, "day_confirmations": days})
 
 
@@ -212,7 +222,10 @@ def _json(value):
 # 지난 날짜에 대해 판매 기록 확인을 등록하거나 취소합니다.
 @routes.post("/sales/day-confirmations")
 def confirmation_save():
-    payload = _payload()
+    return _json(save_confirmation(_payload()))
+
+
+def save_confirmation(payload):
     sales_on = _date(payload.get("sales_on"), "sales_on")
     confirmed = payload.get("confirmed")
     today, recorded_at = _clock()
@@ -221,7 +234,7 @@ def confirmation_save():
     if type(confirmed) is not bool:
         raise _invalid("confirmed", "true 또는 false를 입력하세요.")
     risk.set_confirmation(get_db(), sales_on, confirmed, recorded_at)
-    return _json({"sales_on": sales_on, "confirmed": confirmed})
+    return {"sales_on": sales_on, "confirmed": confirmed}
 
 
 # 현재 재고 위험을 조회하고 요청한 유형으로 필터링합니다.
@@ -260,17 +273,20 @@ def promotion_detail(product_id):
 # 폐기 요청의 로트·일자·수량·사유를 검증하고 반영합니다.
 @routes.post("/waste")
 def waste_save():
-    payload = _payload()
+    waste_id, replay, disposed_on = save_waste(_payload())
+    return {"id": waste_id, "replayed": replay}, 200 if replay else 201, {
+        "Location": url_for(".waste_list", **{"from": disposed_on.isoformat(), "to": disposed_on.isoformat()}),
+    }
+
+
+def save_waste(payload):
     lot_id = _integer(payload.get("lot_id"), "lot_id")
     quantity = _integer(payload.get("quantity"), "quantity")
     disposed_on = _date(payload.get("disposed_on"), "disposed_on")
     reason = _required_text(payload.get("reason"), "reason", "폐기 사유")
     key = _request_key(payload)
-    today, recorded_at = _clock()
-    waste_id, replay = waste.record_waste(get_db(), lot_id, disposed_on, quantity, reason, key, today, recorded_at)
-    return {"id": waste_id, "replayed": replay}, 200 if replay else 201, {
-        "Location": url_for(".waste_list", **{"from": disposed_on.isoformat(), "to": disposed_on.isoformat()}),
-    }
+    waste_id, replay = waste.record_waste(get_db(), lot_id, disposed_on, quantity, reason, key, clock=_clock)
+    return waste_id, replay, disposed_on
 
 
 # 조건에 맞는 폐기 내역과 원가 기준 손실을 반환합니다.
@@ -285,7 +301,9 @@ def waste_list():
 # 조건에 맞는 입고·판매·폐기 변동 이력을 반환합니다.
 @routes.get("/movements")
 def movement_list():
-    filters = _filters()
+    return {"movements": list_movements(*_filters())}
+
+
+def list_movements(product_id, start=None, end=None):
     with transaction(get_db(), isolation="REPEATABLE READ", readonly=True) as cursor:
-        rows = waste.movements(cursor, *filters)
-    return _json({"movements": rows})
+        return _json(waste.movements(cursor, product_id, start, end))

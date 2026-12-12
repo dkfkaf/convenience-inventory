@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros.html" import feedback, metric, record_filters %}
+{% block content %}
+  <div class="waste-workspace">
+    <header class="waste-heading">
+      <h1>폐기 관리</h1>
+      {% if products %}
+        <a class="button primary" href="{{ url_for('web.waste_form', product_id=filters.product_id or none) }}"><span aria-hidden="true">+</span> 폐기 등록</a>
+      {% endif %}
+    </header>
+    {{ feedback() }}
+    <div class="panel waste-filters">
+      {{ record_filters('web.waste', products, filters, filter_error) }}
+    </div>
+    {% if report %}
+      <dl class="waste-metrics" aria-label="조회 결과 합계">
+        {{ metric('실제 폐기 손실', report.total.loss_won, '원', 'waste-loss') }}
+        {{ metric('폐기 수량 합계', report.total.quantity) }}
+        {{ metric('폐기 기록', report.waste|length, '건') }}
+      </dl>
+      <div class="waste-columns">
+        <section class="panel" aria-labelledby="waste-title">
+          <div class="panel-heading">
+            <h2 id="waste-title">실제 폐기 기록</h2>
+            <a class="table-link" href="{{ url_for('web.movements', **filters) }}">변동이력 보기 <span aria-hidden="true">↗</span></a>
+          </div>
+          {% if report.waste %}
+            <div class="table-wrap" tabindex="0" role="region" aria-label="폐기 기록 표">
+              <table class="waste-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="waste-desktop-detail">폐기일</th>
+                    <th scope="col">상품·로트</th>
+                    <th scope="col" class="waste-desktop-detail">사유</th>
+                    <th scope="col" class="numeric">폐기 수량</th>
+                    <th scope="col" class="numeric waste-desktop-detail">적용 원가</th>
+                    <th scope="col" class="numeric">실제 손실</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in report.waste %}
+                    <tr{% if row.id|string == record_id %} class="highlighted"{% endif %}>
+                      <td class="waste-desktop-detail"><time datetime="{{ row.disposed_on }}">{{ row.disposed_on }}</time></td>
+                      <th scope="row">
+                        <a class="table-link" href="{{ url_for('web.product', product_id=row.product_id, lot_id=row.lot_id) }}">{{ row.product_name }}<span class="waste-lot">로트 #{{ row.lot_id }}</span></a>
+                        <div class="waste-mobile-detail">
+                          <time datetime="{{ row.disposed_on }}">{{ row.disposed_on }}</time>
+                          <span>{{ row.reason }}</span>
+                        </div>
+                      </th>
+                      <td class="reason-cell waste-desktop-detail">{{ row.reason }}</td>
+                      <td class="numeric">{{ row.quantity|amount }}개</td>
+                      <td class="numeric waste-desktop-detail">{{ row.unit_cost_won|amount }}원</td>
+                      <td class="numeric waste-table-loss">
+                        {{ row.loss_won|amount }}원
+                        <span class="waste-mobile-detail">원가 {{ row.unit_cost_won|amount }}원/개</span>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="empty-state">조회 조건에 맞는 폐기 기록이 없습니다.</p>
+          {% endif %}
+        </section>
+        <section class="panel" aria-labelledby="waste-product-title">
+          <div class="panel-heading"><h2 id="waste-product-title">상품별 폐기 손실</h2></div>
+          {% if report.by_product %}
+            <ul class="waste-breakdown">
+              {% for row in report.by_product|sort(reverse=true, attribute='loss_won') %}
+                <li>
+                  <div class="waste-breakdown-entry">
+                    <a class="table-link" href="{{ url_for('web.product', product_id=row.product_id) }}">{{ row.product_name }}</a>
+                    <strong>{{ row.loss_won|amount }}원</strong>
+                  </div>
+                  <meter min="0" max="{{ report.total.loss_won or 1 }}" value="{{ row.loss_won }}" aria-label="{{ row.product_name }}의 전체 손실 대비 비중"></meter>
+                  <span class="subtle">{{ row.quantity|amount }}개 폐기</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-state">집계할 상품이 없습니다.</p>
+          {% endif %}
+        </section>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

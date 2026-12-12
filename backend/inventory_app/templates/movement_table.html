@@ -1,0 +1,43 @@
+{% from "macros.html" import tag %}
+{% macro movement_table(movements, product_context=false, record_kind=none, record_id=none, filters=none) %}
+  {% set types = {'RECEIPT': ('입고', 'good'), 'SALE': ('판매', 'neutral'), 'WASTE': ('폐기', 'danger')} %}
+  <div class="table-wrap" tabindex="0" aria-label="재고 변동이력 표">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">업무일</th>
+          {% if not product_context %}<th scope="col">기록 시각</th>{% endif %}
+          <th scope="col">{{ '로트' if product_context else '상품·로트' }}</th>
+          <th scope="col">변동 유형</th>
+          <th scope="col" class="numeric">증감 수량</th>
+          <th scope="col">원인 기록</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in movements %}
+          {% set label, tone = types[row.kind] %}
+          {% set lot_link = url_for('web.product', product_id=row.product_id, lot_id=row.lot_id, **(filters or {})) %}
+          {% set dates = {'from': row.business_on, 'to': row.business_on} %}
+          {% if row.kind == 'RECEIPT' %}
+            {% set cause_link = lot_link %}
+          {% else %}
+            {% set cause_link = url_for('web.sales' if row.kind == 'SALE' else 'web.waste', product_id=row.product_id, record_id=row.cause_id, **dates) %}
+          {% endif %}
+          <tr{% if row.kind == record_kind and row.cause_id|string == record_id %} class="highlighted"{% endif %}>
+            {% if product_context %}
+              <th scope="row">{{ row.business_on }}</th>
+              <td><a class="table-link" href="{{ lot_link }}">#{{ row.lot_id }}</a></td>
+            {% else %}
+              <td>{{ row.business_on }}</td>
+              <td><time datetime="{{ row.recorded_at_utc }}">{{ row.recorded_at_utc|store_time }}</time></td>
+              <th scope="row"><a class="table-link" href="{{ lot_link }}">{{ row.product_name }} · #{{ row.lot_id }}</a></th>
+            {% endif %}
+            <td>{{ tag(label, tone) }}</td>
+            <td class="numeric {{ 'available-text' if row.quantity_delta > 0 else 'danger-text' }}">{{ '+' if row.quantity_delta > 0 }}{{ row.quantity_delta|amount }}개</td>
+            <td><a class="table-link" href="{{ cause_link }}">{{ label }} #{{ row.cause_id }}</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}

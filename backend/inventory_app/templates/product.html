@@ -1,0 +1,92 @@
+{% from "macros.html" import stock_summary, feedback, form_token, field, message %}
+{% from "stock_fields.html" import lot_fields, waste_fields %}
+{% from "movement_table.html" import movement_table %}
+{% set detail_url = url_for('web.product', product_id=product.id, tab=tab if tab != 'lots' else none, **filters) %}
+<section aria-labelledby="product-title">
+  <header class="detail-head">
+    {% if explicit_product %}<a class="catalog-back" href="{{ url_for('web.products', **filters) }}"><span aria-hidden="true">←</span> 상품 목록</a>{% endif %}
+    <div class="detail-title">
+      <div>
+        <h2 id="product-title">{{ product.name }}</h2>
+        <p class="detail-meta">
+          <span>판매가 <strong>{{ product.sale_price_won|amount }}원</strong></span>
+          <span>기본 매입원가 <strong>{{ product.purchase_cost_won|amount }}원</strong></span>
+        </p>
+      </div>
+      <a class="button quiet" href="{{ url_for('web.product_form', product_id=product.id, **filters) }}">상품 수정</a>
+    </div>
+    {{ stock_summary(product) }}
+    <div class="actions stock-actions">
+      <a class="button primary" href="{{ url_for('web.product', product_id=product.id, action='lot', tab=tab if tab != 'lots' else none, _anchor='stock-action', **filters) }}">로트 등록</a>
+      <a class="button secondary" href="{{ url_for('web.product', product_id=product.id, action='sale', tab=tab if tab != 'lots' else none, _anchor='stock-action', **filters) }}">판매 기록</a>
+      <a class="button secondary" href="{{ url_for('web.product', product_id=product.id, action='waste', tab=tab if tab != 'lots' else none, _anchor='stock-action', **filters) }}">폐기 등록</a>
+    </div>
+  </header>
+  <div class="detail-content">
+    {{ feedback() }}
+    {% if action %}
+      <section class="stock-action" id="stock-action" aria-labelledby="stock-action-title">
+        <h3 id="stock-action-title">{{ action_label }}</h3>
+        {% set usable_lots = product.lots|selectattr('remaining_quantity')|list if action == 'waste' else [] %}
+        {% if action == 'waste' and not usable_lots %}
+          {{ message(error) }}
+          <p class="subtle">이 상품에는 폐기할 잔량이 없습니다.</p>
+          <div class="stock-form-actions"><a class="button secondary" href="{{ detail_url }}">닫기</a></div>
+        {% else %}
+          <form method="post" action="{{ url_for('web.product', product_id=product.id, action=action, tab=tab if tab != 'lots' else none, _anchor='stock-action', **filters) }}" class="stock-form" aria-label="{{ action_label }}">
+            {{ form_token(csrf_token, request_key) }}
+            {{ message(error) }}
+            {% if action == 'lot' %}
+              {{ lot_fields(product, values, error) }}
+            {% elif action == 'waste' %}
+              {{ waste_fields(usable_lots, values, error) }}
+            {% else %}
+              {{ field('quantity', '판매 수량 (개)', values, error, 'number', 1) }}
+            {% endif %}
+            <div class="stock-form-actions">
+              <a class="button secondary" href="{{ detail_url }}">취소</a>
+              <button class="button primary">{{ {'lot': '로트 등록', 'sale': '판매 저장', 'waste': '폐기 저장'}[action] }}</button>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+    {% endif %}
+    <nav class="stock-tabs" aria-label="상품 상세">
+      <a href="{{ url_for('web.product', product_id=product.id, **filters) }}"{% if tab == 'lots' %} aria-current="page"{% endif %}>입고 로트</a>
+      <a href="{{ url_for('web.product', product_id=product.id, tab='movements', **filters) }}"{% if tab == 'movements' %} aria-current="page"{% endif %}>변동이력</a>
+    </nav>
+    {% if tab == 'movements' %}
+      <section class="stock-tab-content" aria-label="선택 상품 변동이력">
+        {% if movements %}
+          {{ movement_table(movements, product_context=true, record_kind=record_kind, record_id=record_id, filters=filters) }}
+        {% else %}
+          <p class="empty-state">이 상품의 변동이력이 없습니다.</p>
+        {% endif %}
+      </section>
+    {% else %}
+      <section class="stock-tab-content" aria-label="선택 상품 입고 로트">
+        {% if product.lots %}
+          <div class="table-wrap" tabindex="0" aria-label="입고 로트 표">
+            <table>
+              <thead><tr><th scope="col">로트</th><th scope="col" class="lot-received-column">입고일</th><th scope="col">소비기한</th><th scope="col" class="numeric">입고 수량</th><th scope="col" class="numeric">잔량</th><th scope="col" class="numeric">적용 원가</th></tr></thead>
+              <tbody>
+                {% for lot in product.lots %}
+                  <tr{% if lot.id|string == lot_id %} class="highlighted"{% endif %}>
+                    <th scope="row">#{{ lot.id }}<span class="lot-received-mobile"><span class="sr-only">입고일 </span>{{ lot.registered_on }}</span></th>
+                    <td class="lot-received-column stock-date">{{ lot.registered_on }}</td>
+                    <td class="stock-date{% if lot.expires_on and lot.expires_on < product.as_of and lot.remaining_quantity %} danger-text{% endif %}">{{ lot.expires_on or '기한 없음' }}</td>
+                    <td class="numeric">{{ lot.initial_quantity|amount }}개</td>
+                    <td class="numeric">{{ lot.remaining_quantity|amount }}개</td>
+                    <td class="numeric">{{ lot.unit_cost_won|amount }}원</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="empty-state">등록된 로트가 없습니다.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+</section>

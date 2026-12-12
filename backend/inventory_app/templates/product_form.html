@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import field, form_token, message %}
+{% block content %}
+  {% set previous = url_for('web.product', product_id=product.id, **filters) if product else url_for('web.products', **filters) %}
+  <a class="back-link" href="{{ previous }}"><span aria-hidden="true">←</span> {{ '상품 상세' if product else '상품 목록' }}</a>
+  <header class="page-heading"><h1>{{ title }}</h1></header>
+  <form method="post" class="panel form-panel" aria-label="{{ title }}">
+    {{ form_token(csrf_token) }}
+    {{ message(error) }}
+    {{ field('name', '상품명', values, error) }}
+    <div class="form-columns">
+      {{ field('sale_price_won', '판매가 (원)', values, error, 'number', 1) }}
+      {{ field('purchase_cost_won', '기본 매입원가 (원)', values, error, 'number', 0) }}
+    </div>
+    <div class="form-actions">
+      <a class="button secondary" href="{{ previous }}">취소</a>
+      <button class="button primary">{{ '변경 저장' if product else title }}</button>
+    </div>
+  </form>
+{% endblock %}

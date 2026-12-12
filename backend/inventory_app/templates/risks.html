@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros.html" import tag %}
+{% block content %}
+  {% set statuses = {'expiring': ('임박', 'warn'), 'expired': ('경과', 'danger'), 'normal': ('정상', 'good'), 'no_expiry': ('기한 없음', 'neutral')} %}
+  {% set hold_reasons = {
+    'insufficient_observation': '최초 입고 후 7일이 지나지 않았습니다.',
+    'unconfirmed_sales_days': '최근 7일에 미확인 판매일이 있습니다.'
+  } %}
+  <header class="page-heading">
+    <div><h1>{{ title }}</h1><p class="page-meta">기준일 {{ report.as_of }}</p></div>
+    <a class="button secondary" href="{{ url_for('web.sales', _anchor='sale-confirmations') }}">판매 확인 관리</a>
+  </header>
+  <nav class="filter-tabs" aria-label="위험 유형">
+    {% for value, label in risk_filters.items() %}
+      <a class="button secondary compact" href="{{ url_for('web.risks', kind=value or none) }}"{% if value == kind %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="stack">
+    {% for product in report.risks %}
+      <section class="panel" aria-label="{{ product.name }}">
+        <div class="panel-heading">
+          <h2><a class="table-link" href="{{ url_for('web.product', product_id=product.id) }}">{{ product.name }}</a></h2>
+          <div class="actions">
+            {% if product.long_unsold %}{{ tag('장기 미판매', 'warn') }}{% endif %}
+            {% if product.unsold_hold_reason %}{{ tag('장기 미판매 판정 보류') }}{% endif %}
+          </div>
+        </div>
+        <div class="panel-body">
+          <dl class="details-grid">
+            <div><dt>판매 가능</dt><dd>{{ product.sellable_quantity|amount }}개</dd></div>
+            <div><dt>기한 경과</dt><dd>{{ product.expired_quantity|amount }}개</dd></div>
+            <div><dt>판매 확인</dt><dd>{{ product.confirmed_day_count }}일 / 7일</dd></div>
+            <div><dt>기록된 판매</dt><dd>{% if product.confirmed_day_count < 7 and not product.observed_sales_quantity %}미상{% else %}{{ product.observed_sales_quantity|amount }}개{% endif %}</dd></div>
+            <div><dt>일평균 판매</dt><dd>{% if product.daily_average is none %}예측 보류{% else %}{{ product.daily_average|amount }}개{% endif %}</dd></div>
+          </dl>
+          {% if product.prediction_hold_reason %}<p class="subtle">{{ hold_reasons[product.prediction_hold_reason] }}</p>{% endif %}
+        </div>
+        {% if product.lots %}
+          <div class="table-wrap" tabindex="0" aria-label="{{ product.name }} 로트 위험 표">
+            <table>
+              <thead><tr><th scope="col">로트</th><th scope="col">소비기한</th><th scope="col">상태</th><th scope="col" class="numeric">잔량</th><th scope="col" class="numeric">예상 판매</th><th scope="col" class="numeric">예상 미판매</th><th scope="col" class="numeric">예상 폐기 원가</th></tr></thead>
+              <tbody>
+                {% for lot in product.lots %}
+                  <tr>
+                    <th scope="row">#{{ lot.id }}</th>
+                    <td>{{ lot.expires_on or '—' }}</td>
+                    <td>{{ tag(*statuses[lot.expiry_status]) }} {% if lot.disposal_risk %}{{ tag('폐기 위험', 'danger') }}{% endif %}</td>
+                    <td class="numeric">{{ lot.remaining_quantity|amount }}개</td>
+                    <td class="numeric">{% if lot.forecast %}{{ lot.forecast.projected_sold|amount }}개{% else %}—{% endif %}</td>
+                    <td class="numeric">{% if lot.forecast %}{{ lot.forecast.projected_unsold|amount }}개{% else %}—{% endif %}</td>
+                    <td class="numeric">{% if lot.forecast %}{{ lot.forecast.projected_waste_cost_won|amount }}원{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </section>
+    {% else %}
+      <p class="panel empty-state">조회 조건에 해당하는 상품이 없습니다.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

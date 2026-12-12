@@ -1,14 +1,16 @@
 import os
 from datetime import date, datetime, time, timezone
+from secrets import token_hex
 from zoneinfo import ZoneInfo
 
-from flask import Flask
+from flask import Flask, redirect, render_template, request, url_for
 from mysql.connector import Error
 
 from .db import close_db, init_db
 from .demo import seed_demo
 from .inventory import InventoryError
-from .routes import routes
+from .routes import routes as api_routes
+from .web import web
 
 SEOUL = ZoneInfo("Asia/Seoul")
 
@@ -24,6 +26,8 @@ def create_app(config=None):
         DB_NAME=os.getenv("INVENTORY_DB_NAME"),
         DEMO_DATE=os.getenv("INVENTORY_DEMO_DATE"),
         CLOCK=None,
+        SECRET_KEY=os.getenv("INVENTORY_SECRET_KEY") or token_hex(32),
+        SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
@@ -37,10 +41,15 @@ def create_app(config=None):
             app.config["CLOCK"] = lambda: datetime.now(timezone.utc)
 
     # 라우트, 연결 정리 훅, DB 초기화와 시연용 CLI 명령을 등록합니다.
-    app.register_blueprint(routes)
+    app.register_blueprint(api_routes)
+    app.register_blueprint(web)
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db)
     app.cli.add_command(seed_demo)
+
+    @app.get("/")
+    def index():
+        return redirect(url_for("web.products"))
 
     @app.errorhandler(InventoryError)
     def inventory_error(error):
@@ -49,8 +58,12 @@ def create_app(config=None):
     @app.errorhandler(Error)
     def database_error(error):
         if error.errno in (1205, 1213, 2002, 2003, 2006, 2013, 2055):
-            return {"error": {"code": "database_unavailable", "message": "잠시 뒤 다시 시도하세요."}}, 503
-        app.logger.exception("Inventory database error")
-        return {"error": {"code": "database_error", "message": "데이터베이스 오류가 발생했습니다."}}, 500
+            code, message, status = "database_unavailable", "잠시 뒤 다시 시도하세요.", 503
+        else:
+            app.logger.exception("Inventory database error")
+            code, message, status = "database_error", "데이터베이스 오류가 발생했습니다.", 500
+        if request.blueprint == "web":
+            return render_template("error.html", title="데이터를 불러오지 못했습니다", error=message), status
+        return {"error": {"code": code, "message": message}}, status
 
     return app
