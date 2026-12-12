@@ -51,7 +51,6 @@ h2 { font-size: 1.05rem; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .back-link:hover, .table-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .stock-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; border: 1px solid var(--line); border-radius: 6px; background: white; }
-.stock-summary.two-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metric { min-width: 0; padding: 14px clamp(12px, 2vw, 22px) 16px; }
 .metric + .metric { border-left: 1px solid var(--line); }
 .metric dt, .details-grid dt { color: var(--muted); font-size: .84rem; font-weight: 650; }
