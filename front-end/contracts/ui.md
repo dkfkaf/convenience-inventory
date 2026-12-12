@@ -9,8 +9,8 @@
 | 결정 항목 | 현재 상태 |
 | --- | --- |
 | 프론트엔드 기술 스택 | Flask에서 Jinja2로 HTML을 렌더링하며, CSS로 화면을 구성한다. |
-| 로컬 실행 방법 | `python -m flask --app backend.inventory_app run --host 127.0.0.1` 실행 후 `http://127.0.0.1:5000`에 접속한다. |
-| 화면 소스 경로 | Python 화면 처리는 `backend/inventory_app/web.py`, 화면별 HTML은 `backend/inventory_app/templates/`, CSS와 브라우저 보조 코드는 `backend/inventory_app/static/`에 둔다. |
+| 로컬 실행 방법 | Flask CLI의 기본 주소는 `http://127.0.0.1:5000`이다. Windows 시연 런처에 `--port 0`을 지정하면 터미널에 출력된 주소를 사용한다. [실행 방법](../../test/quickstart.md) |
+| 화면 소스 경로 | Python 화면 처리는 `backend/inventory_app/web.py`, 화면별 HTML은 `backend/inventory_app/templates/`, CSS와 브라우저 보조 코드는 `backend/inventory_app/static/`에 둔다. JSON API는 `backend/inventory_app/routes.py`에 있다. |
 | 브라우저 화면 주소 | `/app/products`, `/app/products/<product_id>`, `/app/sales`, `/app/risks`, `/app/waste`, `/app/movements`, `/app/promotions`, `/app/promotions/<product_id>`. 판매·폐기·이력 주소는 `product_id`, `from`, `to` 조회 조건을 받을 수 있다. |
 | Flask 연동 | HTML 화면과 JSON API가 같은 조회·변경 로직을 사용한다. HTML 폼은 세션의 요청 토큰을 검증한다. JSON 변경 요청에 `Origin` 헤더가 있으면 해당 출처와 일치해야 한다. |
 | 입력 및 응답 형식 | 화면의 HTML 폼은 저장 성공 시 303으로 결과 화면에 이동한다. JSON API는 `application/json`과 정수인 금액·수량·ID를 받는다. 오류는 `error.code`, `error.message`와 해당하는 경우 `error.field`를 제공한다. |
@@ -31,10 +31,12 @@
 | `GET /risks` | 선택 필터 `kind`에 `expiring`, `expired`, `disposal_risk` 또는 `unsold` | 소비기한 임박·경과, 폐기 위험, 장기 미판매를 표시한다. 상품별 근거에 기준일, 확인일 수, 일평균 판매량, 예상 판매·미판매 수량, 예상 폐기 원가를 보여준다. 예측·판정 보류에는 사유를 표시한다. |
 | `GET /promotions` | 위험 상품에서 후보 조회 | 가장 가까운 위험 소비기한 우선, 이후 장기 미판매 단독 후보 순. 상품을 한 번 표시하고 적용되는 위험 사유를 모두 표시한다. |
 | `GET /promotions/<product_id>` | 상품별 비교 근거 | 기준 판매가·매입원가, 판매 가능 수량, 3개 판매 방식의 구성당 매출·원가·이익·개당 이익, 구성 가능 여부와 경고를 표시한다. 후보에는 우선 검토 안 또는 검토 유보를 표시한다. 목록을 연 뒤 자정이나 재고 변동으로 후보 자격이 바뀌면 현재 상태를 표시한다. |
-| `GET /waste` | `product_id`, `from`, `to`로 폐기일 기준 조회 | 로트·폐기일·수량·사유·적용 원가, 기간 내 상품별 폐기량·폐기 손실, 폐기 폼을 표시한다. |
+| `GET /waste` | `product_id`, `from`, `to`로 폐기일 기준 조회 | 전체 손실액·폐기 수량·기록 건수, 로트별 폐기일·사유·수량·적용 원가, 상품별 손실액과 비중을 표시한다. 폐기 등록은 별도 폼에서 한다. |
 | `GET /movements` | `product_id`, `from`, `to`로 원인의 업무일 기준 조회 | 로트·업무일·기록 시각·변동 유형·부호 있는 수량·원인 기록을 표시한다. |
 
 기간 필터는 ISO 날짜이며 양끝을 포함한다. 상품·기간 필터는 선택 항목이며, 비어 있으면 해당 조건으로 제한하지 않는다. 오류가 있는 날짜나 시작일이 종료일보다 늦은 입력은 화면에서 수정할 수 있게 안내한다. 조회 건수가 0이면 빈 결과임을 표시하고 합계는 0으로 표시한다.
+
+모바일 폐기 기록은 상품·로트 아래에 폐기일과 사유를 표시하고, 실제 손실액 아래에 적용 원가를 표시한다. 변동이력 링크로 이동해도 상품·기간 조회 조건을 유지한다.
 
 ## 변경 요청
 

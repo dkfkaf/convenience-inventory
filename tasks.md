@@ -8,7 +8,7 @@
 
 테스트 담당은 [테스트 담당 상세 작업](#테스트-담당-상세-작업)에서 16개 작업의 검수 절차와 통과 조건을 확인할 수 있다.
 
-2026-12-11 Windows에서 Flask·Jinja2 전환 후 격리된 MySQL 8.4.9 통합 테스트 39건과 JavaScript를 끈 Chrome 브라우저 시나리오 2건이 통과했다. MySQL84의 시연 스키마 `convenience_inventory_demo_local`에 연결한 앱에서 여섯 화면, 기존 주소 이동, 프로모션 비교, 모바일 너비를 확인했다. 로컬 Python은 3.15.2를 사용했다. T038의 GitHub Actions 검수는 미실행 상태다. 실행 명령은 [검수 가이드](test/quickstart.md)에 있다.
+2026-12-12 Windows 통합 검수와 PR 커밋 `44d671a`의 Database·Tests 검사가 통과했다. 성공 기준별 결과는 아래 T038에 기록했다. 실행 명령은 [검수 가이드](test/quickstart.md)에 있다.
 
 ## 역할과 GitHub 협업
 
@@ -44,7 +44,7 @@
 - [x] T007 백엔드 — T006 뒤 `backend/inventory_app/__init__.py`와 `backend/inventory_app/routes.py`에 Flask 앱 팩터리, `INVENTORY_DB_*`·시연 날짜 설정, 주입 가능한 점포 시계와 라우트 등록 기반을 만든다. 업무일은 `Asia/Seoul`, 기록 시각은 UTC로 처리한다. 화면 응답 연결은 T002 이후 진행한다.
 - [x] T008 [P] 프론트엔드 — T002 뒤 `front-end/contracts/ui.md`의 공통·오류 항목에 기록한 경로에서 공통 메뉴와 화면 구조, 오류·복귀 경로, 잘못된 입력의 유지·수정 동작을 만든다.
   - 공통 메뉴와 오류 표시는 `backend/inventory_app/templates/base.html`, `error.html`, `macros.html`에 구현했다.
-- [x] T009 [P] 테스트(CI) — T007 뒤 `test/conftest.py`에 `INVENTORY_TEST_DB_NAME`으로 지정한 전용 테스트 스키마, 고정 시계, Flask 앱과 테스트 클라이언트를 pytest 픽스처로 등록한다. `test/helpers.py`에 공통 테스트 데이터 생성 함수를 둔다. `test/test_environment.py`에 InnoDB 외래 키·CHECK와 초기화 재실행 후 기록 보존을 검증한다.
+- [x] T009 [P] 테스트(CI) — T007 뒤 `test/conftest.py`에 `INVENTORY_TEST_DB_NAME`으로 지정한 전용 테스트 스키마, 고정 시계, Flask 앱과 테스트 클라이언트를 pytest 픽스처로 등록한다. 공통 테스트 데이터는 `inventory_case` 픽스처로 준비한다. `test/test_environment.py`에 InnoDB 외래 키·CHECK와 초기화 재실행 후 기록 보존을 검증한다.
 - [x] T010 테스트(CI) — T003·T009 뒤 `.github/workflows/tests.yml`의 기본 브랜치 대상 `pull_request`에서 Linux 러너와 MySQL 8.4 서비스 컨테이너를 사용한다. DB 준비 뒤 Python 3.12에서 `backend/requirements.txt`와 `test/requirements-dev.txt`를 설치하고 `python -m pytest -v test`를 실행한다.
 
 ## Phase 3 — US1 상품 등록과 소비기한별 재고 관리 (P1, 첫 MVP)
@@ -105,14 +105,15 @@
 
 - [x] T036 [P] 백엔드 — 네 스토리의 DB 동작을 검증한 뒤 `backend/inventory_app/demo.py`와 `backend/inventory_app/__init__.py`에 `seed-demo`를 연결한다. `INVENTORY_DB_NAME`으로 지정한 빈 MySQL 시연 스키마에 `INVENTORY_DEMO_DATE` 기준 가상 자료를 넣어 잔량과 이력을 맞춘다. 기존 데이터가 있는 경우 시드를 거절한다.
 - [x] T037 [P] 프론트엔드 — 네 스토리 화면 연결 뒤 `front-end/contracts/ui.md`에 기록한 공통 화면 경로에서 메뉴, 오류 안내, 키보드 포커스와 금액·수량 표시의 일관성을 확인한다.
-- [ ] T038 테스트(CI) — T010·T036·T037과 네 스토리 검수 뒤 `test/quickstart.md`의 Windows 시연을 실행한다. `test/test_inventory.py`, `test/test_risk.py`, `test/test_promotions.py`, `test/test_web.py`의 전체 자동 검수 결과와 SC-01~05를 대조하고 PR 검수에 사용할 결과를 기록한다.
+- [x] T038 테스트(CI) — T010·T036·T037과 네 스토리 검수 뒤 `test/quickstart.md`의 Windows 시연을 실행한다. `test/test_inventory.py`, `test/test_risk.py`, `test/test_promotions.py`, `test/test_web.py`의 전체 자동 검수 결과와 SC-01~05를 대조하고 PR 검수에 사용할 결과를 기록한다.
   - 2026-12-12 Windows 로컬 검수 통과. `fcd1c9f` 기반 작업 트리에서 Python 3.15.2, MySQL 8.4.9, Chrome 158을 사용했다. `python -m pytest -q test` 39건, `python -m pytest -q test/browser_flows.py` 2건이 통과했다. 자동 검수, 단계별 시연, 미리보기는 각각 별도 스키마에서 실행했다.
   - **SC-01** — 5개와 8개 입고 합계 13개, 판매 4개의 로트별 2개씩 차감, 판매 가능 5개에서 6개 판매 거절을 확인했다. 3개 폐기 요청을 재전송해도 기존 기록이 반환됐고, 다른 요청 키로 잔량을 초과하면 거절되어 추가 차감이 없었다.
   - **SC-02** — 확정 판매 21개 기준 일평균 3개, 두 로트의 예상 판매 3개·6개, 각각 예상 미판매 2개와 폐기 원가 2,200원이 표시됐다.
   - **SC-03** — 확인된 0개와 미확인 판매일, 예측 및 장기 미판매 판정 보류, 기한 없는 상품과 관찰 기간 부족을 확인했다. 한국시간 자정 이후 전일 소비기한 로트의 판매 가능 수량은 2개에서 0개, 경과 수량은 0개에서 2개로 바뀌었다.
   - **SC-04** — 정상·1+1·2+1의 개당 이익 900원·−100원·233.33원, 판매 가능 6개일 때 2+1 저수익 표시, 2개일 때 구성 부족과 검토 유보를 확인했다. 손익분기와 저수익 기준 경계는 자동 테스트로 검증했다.
   - **SC-05** — 원가 1,100원 로트에서 3개를 폐기해 잔량 2개와 −3개 변동이력 한 건을 확인했다. 상품 기본 원가를 1,400원으로 수정한 뒤에도 기간 조회에서 폐기 손실은 3,300원이었다.
-  - 시연 서버의 `/app/waste`는 검수용 Chrome에서 HTTP 200으로 열렸고, 데스크톱·모바일 화면과 상품·기간 필터를 확인했다. 사용자 브라우저의 동일 주소 연결은 시간 초과됐다. [Windows 시연 런처](test/start_local_demo.py)의 검사 모드에서 별도 MySQL 시작, 폐기 합계 6개·6,600원, 종료 후 임시 DB 정리를 확인했다. PR의 GitHub Actions 검수는 남아 있다.
+  - 시연 서버의 `/app/waste`는 검수용 Chrome에서 HTTP 200으로 열렸고, 데스크톱·모바일 화면과 상품·기간 필터를 확인했다. [Windows 시연 런처](test/start_local_demo.py)는 빈 포트에서 HTTP 200을 확인한 뒤 일반 Chrome으로 폐기 화면을 열었다. 폐기 합계 6개·6,600원을 확인했다.
+  - PR 커밋 `44d671a`에서 MySQL 8.4 스키마 검사와 Python 3.12의 pytest·Chromium 검수가 모두 통과했다. [Database](https://github.com/dkfkaf/convenience-inventory/actions/runs/48919912476) · [Tests](https://github.com/dkfkaf/convenience-inventory/actions/runs/48919912624)
 
 ## 의존 관계와 병렬 작업
 
@@ -160,7 +161,7 @@ flowchart LR
 ### US1 · 상품·재고·판매
 
 4. **T011 · 화면 연동 계약 테스트** — `test/test_web.py`에 상품 목록·상세·등록·수정, 로트 등록, 판매 조회·등록을 넣는다. 정상 저장 후 갱신값, 잘못된 필드의 오류, T002로 정한 변경 요청 보호, 판매 가능 수량 초과와 재시도 응답을 확인한다. 상태 코드나 본문 형식의 단언은 합의된 화면 계약에 맞춘다.
-5. **T012 · 판매 차감과 이력 검증** — `test/test_inventory.py`의 `TestInventory`에 S1-1~S1-3을 작성한다. 로트 5개와 8개 등록 후 총 13개, 로트 2개와 5개에서 판매 4개를 처리하면 각각 0개와 3개가 남고 판매 한 건에 차감 이력 두 건이 붙는지 확인한다. 기한 경과 3개와 판매 가능 5개가 있는 상태에서 6개 판매를 요청하면 잔량·판매기록·이력 모두 그대로여야 한다. 같은 키와 같은 입력은 한 번만 반영되고 같은 키의 다른 입력은 충돌해야 한다. 동시 판매는 판매 가능 5개에 4개 요청 두 건을 별도 연결로 보내고 최종 판매 성공 한 건, 잔량 1개, 실제 차감 합계 4개를 확인한다. 테스트 6개를 `inventory_case` 픽스처와 판매 서비스에 연결했다. 실제 MySQL 실행이 남았다.
+5. **T012 · 판매 차감과 이력 검증** — `test/test_inventory.py`의 `TestInventory`에 S1-1~S1-3을 작성한다. 로트 5개와 8개 등록 후 총 13개, 로트 2개와 5개에서 판매 4개를 처리하면 각각 0개와 3개가 남고 판매 한 건에 차감 이력 두 건이 붙는지 확인한다. 기한 경과 3개와 판매 가능 5개가 있는 상태에서 6개 판매를 요청하면 잔량·판매기록·이력 모두 그대로여야 한다. 같은 키와 같은 입력은 한 번만 반영되고 같은 키의 다른 입력은 충돌해야 한다. 동시 판매는 판매 가능 5개에 4개 요청 두 건을 별도 연결로 보내고 최종 판매 성공 한 건, 잔량 1개, 실제 차감 합계 4개를 확인한다. 테스트 6개를 `inventory_case` 픽스처와 판매 서비스에 연결했다. 실제 MySQL 통합 검수에서 통과했다.
 6. **T017 · 첫 MVP 검수** — T016 뒤 `python -m pytest -v test/test_inventory.py::TestInventory test/test_web.py::test_mvp_screen_api_records_lots_and_sales`를 실행한다. S1-1~S1-3 자료로 화면에 보이는 판매 수량과 DB의 판매·로트 이력을 대조한다. 실패 건은 시나리오 ID, 입력, 기대값, 실제값을 기록한 뒤 수정 사항이 반영된 브랜치에서 재실행한다.
 
 ### US2 · 소비기한과 장기 미판매 경보
@@ -172,7 +173,7 @@ flowchart LR
 ### US4 · 폐기·이력 및 롤백
 
 10. **T024 · 폐기 화면 계약 테스트** — `test/test_web.py`에서 `GET /waste`, `POST /waste`, `GET /movements`를 검증한다. 기간의 시작·종료일 포함, 빈 목록 합계 0, 사유·수량 오류, 같은 요청 재시도와 잔량 초과 충돌을 확인한다.
-11. **T025 · 폐기 트랜잭션 검증** — `test/test_inventory.py`의 `TestWaste`에 S4-1~S4-3을 추가한다. 로트 원가 1,100원과 잔량 5개에서 3개 폐기 후 잔량 2개, 이력 −3개 한 건, 손실 3,300원을 확인한다. 동일 요청 재전송과 별도 3개 폐기 요청은 추가 차감이 없어야 하고, 상품 원가를 1,400원으로 변경해도 과거 손실은 3,300원이어야 한다. 판매와 폐기가 같은 재고를 동시에 변경하는 경우 잔량이 음수가 되지 않고 성공한 요청과 이력이 일치하는지 확인한다. 이력 저장 단계에서 오류를 유도한 경우에는 새 연결로 DB를 읽어 차감과 원인 기록이 함께 롤백됐는지 확인한다. [입력과 기대값 6개](test/fixtures/waste_cases.json)를 준비하고 재고·기록·손실의 예상 상태를 기준 계산과 대조했다. T026 폐기 기능을 연결한 뒤 동시 요청과 롤백을 실제 MySQL에서 검증한다.
+11. **T025 · 폐기 트랜잭션 검증** — `test/test_inventory.py`의 `TestWaste`에 S4-1~S4-3을 추가한다. 로트 원가 1,100원과 잔량 5개에서 3개 폐기 후 잔량 2개, 이력 −3개 한 건, 손실 3,300원을 확인한다. 동일 요청 재전송과 별도 3개 폐기 요청은 추가 차감이 없어야 하고, 상품 원가를 1,400원으로 변경해도 과거 손실은 3,300원이어야 한다. 판매와 폐기가 같은 재고를 동시에 변경하는 경우 잔량이 음수가 되지 않고 성공한 요청과 이력이 일치하는지 확인한다. 이력 저장 단계에서 오류를 유도한 경우에는 새 연결로 DB를 읽어 차감과 원인 기록이 함께 롤백됐는지 확인한다. [입력과 기대값 6개](test/fixtures/waste_cases.json)를 준비하고 재고·기록·손실의 예상 상태를 기준 계산과 대조했다. 동시 요청과 롤백은 `TestWaste`에서 실제 MySQL로 검증했다. 이 JSON 파일은 수동 검수용 기대값이다.
 12. **T029 · 폐기 통합 검수** — T028 뒤 `python -m pytest -v test/test_inventory.py::TestWaste test/test_web.py::test_waste_http_preserves_recorded_cost_and_links_the_movement`를 실행한다. S4-1~S4-3, SC-01·SC-05에 맞춰 폐기·실제 손실·변동이력 화면과 DB 기록을 대조한다.
 
 ### US3 · 프로모션 후보와 수익성
@@ -191,7 +192,7 @@ flowchart LR
 | --- | --- | --- |
 | 설치와 실행 | Python 표준 라이브러리에 포함 | `test/requirements-dev.txt`로 설치. `python -m pytest -v test` |
 | 테스트 작성 | `TestCase` 클래스와 `self.assertEqual` 등의 메서드 | 테스트 함수에서 `assert` 사용. 실패 비교에서 입력과 결과 차이를 확인하기 편하다. |
-| MySQL·Flask 준비 자료 | `setUp`, `addCleanup`과 `test/helpers.py`로 재사용 | `@pytest.fixture`를 테스트 함수 인자로 받아 DB 연결·클라이언트·고정 시계를 필요한 테스트에 재사용하기 편하다. |
+| MySQL·Flask 준비 자료 | `setUp`, `addCleanup`과 보조 함수로 재사용 | `@pytest.fixture`를 테스트 함수 인자로 받아 DB 연결·클라이언트·고정 시계를 필요한 테스트에 재사용하기 편하다. |
 | 여러 경계값 반복 | 반복문과 `subTest()`로 확인한다. | `@pytest.mark.parametrize`로 재고 2개·6개, 기한 3일·4일, 개당 이익 경계를 각각 수집하고 표시한다. |
 
 **테스트 도구는 `pytest`로 확정한다.** MySQL 테스트 데이터와 Flask 클라이언트는 픽스처로 재사용하고, 금액·기한·수량 경계값은 `@pytest.mark.parametrize`로 검증한다. T010에서 로컬과 GitHub Actions의 전체 검수 명령으로 `python -m pytest -v test`를 사용한다. [pytest 픽스처](https://docs.pytest.org/en/stable/how-to/fixtures.html) · [pytest 반복 입력](https://docs.pytest.org/en/stable/how-to/parametrize.html)
