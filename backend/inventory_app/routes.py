@@ -186,7 +186,8 @@ def _filters():
 # 상품·업무일로 판매 기록과 로트별 차감 내역을 조회합니다.
 @routes.get("/sales")
 def sale_list():
-    rows = inventory.sales(get_db(), *_filters())
+    filters = _filters()
+    rows = inventory.sales(get_db(), *filters)
     return {"sales": _json(rows)}
 
 

@@ -26,6 +26,18 @@ def test_write_identifies_the_invalid_field_before_touching_the_database():
         assert result.json["error"]["field"] == field
 
 
+def test_sales_rejects_invalid_filters_before_touching_the_database():
+    client = create_app({"TESTING": True, "DB_NAME": None}).test_client()
+    for query, field in (
+        ({"product_id": "invalid"}, "product_id"),
+        ({"from": "2026-02-30"}, "from"),
+        ({"from": "2026-11-19", "to": "2026-11-18"}, "to"),
+    ):
+        result = client.get("/sales", query_string=query)
+        assert result.status_code == 422
+        assert result.json["error"]["field"] == field
+
+
 def test_mvp_screen_api_records_lots_and_sales(inventory_case):
     client = inventory_case.app.test_client()
     origin = {"Origin": "http://localhost"}
