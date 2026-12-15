@@ -134,7 +134,8 @@ ALTER TABLE waste_records DROP INDEX uq_waste_records_id_lot;
 ALTER TABLE sales DROP INDEX ix_sales_date_product_quantity;
 SQL
 sql --execute='UPDATE inventory_movements SET lot_id = 2 WHERE id = 3'
-expect_constraint_error 1452 fk_inventory_movements_waste_lot "source $migration_file" \
+# Pass the SQL to the client because it may run inside the CI container.
+expect_constraint_error 1452 fk_inventory_movements_waste_lot "$(cat "$migration_file")" \
     '--init-command=SET SESSION foreign_key_checks = 0'
 sql --execute='UPDATE inventory_movements SET lot_id = 1 WHERE id = 3'
 sql < "$migration_file"
