@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS sales (
     PRIMARY KEY (id),
     UNIQUE KEY uq_sales_request_key (request_key),
     KEY ix_sales_product_date (product_id, sold_on),
+    KEY ix_sales_date_product_quantity (sold_on, product_id, quantity),
     CONSTRAINT fk_sales_product FOREIGN KEY (product_id) REFERENCES products (id),
     CONSTRAINT ck_sales_quantity CHECK (quantity > 0)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4;
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS waste_records (
 
     PRIMARY KEY (id),
     UNIQUE KEY uq_waste_records_request_key (request_key),
+    UNIQUE KEY uq_waste_records_id_lot (id, lot_id),
     KEY ix_waste_records_disposed_lot (disposed_on, lot_id),
     CONSTRAINT fk_waste_records_lot FOREIGN KEY (lot_id) REFERENCES stock_lots (id),
     CONSTRAINT ck_waste_records_quantity CHECK (quantity > 0),
@@ -92,7 +94,7 @@ CREATE TABLE IF NOT EXISTS inventory_movements (
     KEY ix_inventory_movements_lot_time (lot_id, recorded_at_utc),
     CONSTRAINT fk_inventory_movements_lot FOREIGN KEY (lot_id) REFERENCES stock_lots (id),
     CONSTRAINT fk_inventory_movements_sale FOREIGN KEY (sale_id) REFERENCES sales (id),
-    CONSTRAINT fk_inventory_movements_waste FOREIGN KEY (waste_id) REFERENCES waste_records (id),
+    CONSTRAINT fk_inventory_movements_waste_lot FOREIGN KEY (waste_id, lot_id) REFERENCES waste_records (id, lot_id),
     CONSTRAINT ck_inventory_movements_kind_cause_quantity CHECK (
         (kind = 'RECEIPT' AND quantity_delta > 0 AND sale_id IS NULL AND waste_id IS NULL)
         OR (kind = 'SALE' AND quantity_delta < 0 AND sale_id IS NOT NULL AND waste_id IS NULL)

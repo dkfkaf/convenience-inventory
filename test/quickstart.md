@@ -46,6 +46,26 @@ $env:INVENTORY_DEMO_DATE = '2026-11-18'
 
 자동 검수는 `INVENTORY_TEST_DB_NAME`으로 설정한 테스트 스키마만 사용한다. 동시 차감 검수는 같은 테스트 스키마에 MySQL 연결 두 개를 열어 진행한다. `INVENTORY_DEMO_DATE`는 가상 데이터의 기준일이며 실제 점포 날짜로 동작할 때는 비운다.
 
+## 기존 MySQL 스키마에 DB 보완 적용
+
+새 스키마에는 `init-db`가 판매일 인덱스와 폐기 복합 외래 키를 적용한다. 기존 스키마는 위 환경 변수에 적용할 DB를 지정한 뒤 스키마 변경 권한이 있는 계정으로 아래 SQL을 실행한다. `mysql`은 MySQL 명령줄 클라이언트이며 실행 시 비밀번호를 묻는다.
+
+```powershell
+$inventoryMysqlArgs = @(
+    "--host=$env:INVENTORY_DB_HOST"
+    "--port=$env:INVENTORY_DB_PORT"
+    "--user=$env:INVENTORY_DB_USER"
+    '--password'
+    "--database=$env:INVENTORY_DB_NAME"
+)
+mysql @inventoryMysqlArgs --execute 'source db/migrations/001_sales_index_and_waste_lot.sql'
+mysql @inventoryMysqlArgs --execute 'source db/check_stock_balances.sql'
+```
+
+변경 SQL은 대응하는 폐기기록이 없거나 로트가 다른 변동이력을 먼저 조회한다. 세션의 외래 키 검사가 꺼져 있어도 새 제약을 추가할 때 기존 데이터를 검사한다. 불일치가 있으면 복합 외래 키 추가가 중단된다. 표시된 이력 ID와 실제 로트를 확인해 데이터를 정리한 뒤 같은 변경 SQL을 다시 실행한다. 이미 적용된 단계는 건너뛴다.
+
+잔량 검증 SQL은 데이터를 읽고, 현재 잔량과 변동이력 증감 합계가 다른 로트만 반환한다. 결과가 0건이면 두 수량이 일치한다.
+
 ## 화면 시연 순서
 
 아래 시나리오는 위의 별도 MySQL 시연 스키마에서 `seed-demo`를 실행한 상태로 시작한다. 임시 DB 런처에서는 폐기 기록이 이미 세 건 만들어져 있으므로 시나리오 7의 초기 잔량을 재현하려면 별도 시연 스키마를 사용한다.
