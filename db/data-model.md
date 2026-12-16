@@ -89,9 +89,9 @@ MySQL 8.4 LTS의 InnoDB 테이블과 `utf8mb4` 문자 집합을 사용한다. ER
 | `SALE` 판매 | 음수, `sale_id`만 사용 | 한 판매에서 같은 로트 차감은 한 건. 로트의 상품과 판매 상품이 일치한다. |
 | `WASTE` 폐기 | 음수, `waste_id`만 사용 | 폐기기록당 한 건. 이력의 로트와 수량이 폐기기록과 일치한다. |
 
-유형별 부호와 참조 조합은 `CHECK`로 검증한다. 로트당 최초 등록 한 건은 `CASE WHEN kind = 'RECEIPT' THEN lot_id ELSE NULL END` 식에 함수형 유일 인덱스를 적용해 강제한다. 판매·로트 쌍과 폐기 한 건은 각각 `UNIQUE (sale_id, lot_id)`와 `UNIQUE (waste_id)`로 보장한다. 원인과 로트의 상품 일치 및 변동 합계는 쓰기 서비스가 트랜잭션 안에서 확인한다. 각 로트의 `remaining_quantity`는 해당 로트의 전체 증감 합계와 일치한다. [MySQL CHECK](https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html) · [MySQL 함수형·유일 인덱스](https://dev.mysql.com/doc/refman/8.4/en/create-index.html)
+유형별 부호와 참조 조합은 `CHECK`로 검증한다. 로트당 최초 등록 한 건은 `CASE WHEN kind = 'RECEIPT' THEN lot_id ELSE NULL END` 식에 함수형 유일 인덱스를 적용해 강제한다. 판매·로트 쌍과 폐기 한 건은 각각 `UNIQUE (sale_id, lot_id)`와 `UNIQUE (waste_id)`로 보장한다. 폐기 이력의 `(waste_id, lot_id)`는 `waste_records(id, lot_id)`를 참조해 같은 로트를 가리키도록 강제한다. 판매와 로트의 상품 일치 및 차감 수량은 쓰기 서비스가 트랜잭션 안에서 처리한다. 각 로트의 `remaining_quantity`와 전체 증감 합계가 일치하는지 [잔량 검증 SQL](check_stock_balances.sql)로 확인할 수 있다. [MySQL CHECK](https://dev.mysql.com/doc/refman/8.4/en/create-table-check-constraints.html) · [MySQL 함수형·유일 인덱스](https://dev.mysql.com/doc/refman/8.4/en/create-index.html)
 
-**조회 인덱스** — `stock_lots(product_id, expires_on, recorded_at_utc, id)`, `sales(product_id, sold_on)`, `waste_records(disposed_on, lot_id)`, `inventory_movements(lot_id, recorded_at_utc)`. `sales_day_confirmations.sales_on`과 각 등록 요청 키에는 고유 인덱스가 있다.
+**조회 인덱스** — `stock_lots(product_id, expires_on, recorded_at_utc, id)`, `sales(product_id, sold_on)`은 상품별 조회에 사용한다. `sales(sold_on, product_id, quantity)`는 점포 전체의 최근 판매량과 날짜별 판매량 집계를 지원한다. 폐기에는 `waste_records(disposed_on, lot_id)`, 재고변동이력에는 `inventory_movements(lot_id, recorded_at_utc)`가 있다. `sales_day_confirmations.sales_on`과 각 등록 요청 키에는 고유 인덱스가 있다. 기존 DB 적용 절차는 [실행·검수 가이드](../test/quickstart.md#기존-mysql-스키마에-db-보완-적용)를 따른다.
 
 ## 기록 순서와 재고 상태
 
